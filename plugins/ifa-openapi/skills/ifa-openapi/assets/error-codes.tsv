@@ -1,0 +1,34 @@
+# code	message	hint  (iFA OpenAPI business codes observed on 2026-09-15; see references/19)
+1	未知错误	The call failed without a specific reason. Check the request fields against `describe <message>`, and remember that some RPCs need nested objects (highRange/lowRange/linear) even when the proto marks them optional.
+2	系统异常	The server threw a .NET exception. Common causes: a required nested object is missing ("Object reference not set to an instance of an object"), or the RPC is not implemented ("The method or operation is not implemented" - e.g. ExportFormula/ImportFormula). A malformed enum or number also lands here ("Invalid enum integer value", "Input string was not in a correct format").
+10003	设备创建失败	CreateDevice refused. Usually the project is not really loaded yet (a freshly created project answers 10003 for the first seconds) or the device model name/md5 is wrong. Do NOT retry in a loop - that is what leads to the 引导文件损坏 dialog (references/10-known-limitations.md 10.9).
+10004	添加输入输出模块失败	AddInputOutputModule is unusable for every module type name; each failed call also leaves an orphan rack behind. Configure modules in the IDE.
+10005	添加网络从站模块失败	AddNetworkSlaveModule is unusable; configure slave modules in the IDE.
+10006	添加伺服系统失败	AddServoSystem is unusable; configure the servo in the IDE.
+10013	关闭失败	CloseProject failed. Something still holds the project (a dialog, or a save prompt). Finish the project from the IDE or restart iFA.
+10014	获取资源失败	Open/HasActiveProject failed. Classic signature of the "empty project" wedge: iFA is holding an empty/半开 solution, usually after a failed Open or a modal dialog. Close the dialog (or restart iFA) and retry; do not re-open in a loop.
+20001	获取PLC设备失败	No PLC device in the open solution, or the logic model is not loaded. Run doctor; if the models are empty, open the project from the iFA UI.
+20012	父节点必须是编程节点或者文件夹	CreateProgramGroup / ST creation needs the program-manager node as parent. Use Get-IfaProgramManagerNode (CLI: logic tree) instead of the PLC root.
+20038	通过伺服名称找不到对应的伺服	Axis binding needs a real servo device in the tree; without hardware this stays a validation error (references/17).
+20045	通过模块名称找不到对应的模块	IO-channel binding needs a real IO module in the tree; without hardware this stays a validation error.
+30001	设备节点不存在	The nodeId/deviceId is stale. iFA regenerates node ids between sessions - re-read GetExportNodeItems / devices tree and use the fresh id.
+30003	节点不存在	CreateGraph/DeleteGraph got a stale parent id. Re-read GetExportNodeItems right before the call (this is why the CLI resolves the 画面 group immediately before CreateGraph).
+30005	系统内部错误	Generic internal failure (seen from BindVariableToPixel and Export/ImportScript). Treat as "not usable through the API" until a working payload is found.
+30009	导入文件不可用	ImportGraphPage rejected the page folder. Observed even for a known-good IDE-exported folder, so it is state-dependent; the node-data channel (hmi page-new -File / node-import) is the reliable one.
+30012	创建失败	CreateGraphSymbol failed (HMI graph symbols).
+30014	新增的项已存在	Duplicate name - or an alarm level number that is already taken (1-3 are built in, and every later number is single-use; see references/10-known-limitations.md 10.9.1).
+30015	不能导出该节点	ExportNodeDataToFile refuses this node type (for example the 运行配置 node). Nothing in the API exports it - see module 11.
+10019	设备类型替换失败	ReplaceDeviceType only works inside the same model family: a same-model replacement succeeds and verifies, a cross-model one is refused (module 10 §10.9.4). Delete and re-create the device for a different model, or change it in the IDE.
+10022	添加协议到端口失败	AddProtocolToPort is refused for every discoverable driver, and RemoveProtocolFromPort then has nothing to remove. Configure port protocols in the IDE (module 10 §10.8.1).
+10032	取消端口分配失败	UnAssignPort is refused on this build while AssignPort succeeds, so an assignment made through the API is a one-way trip. Plan the port assignment before making it, or delete and re-create the device.
+10049	存在已打开项目	iFA holds one solution at a time and refuses a second. Close the open project first (`project open`/`project new` do that for you unless -NoCloseCurrent), or work with the one that is open.
+20002	无效的参数！	A required field is missing, blank, or an id belongs to another node type (a page id where a variable table was expected, for example). Re-read the parent with the matching Get* call and use those ids; `describe <method>` shows the exact field names.
+20007	从Xml加载对象失败！	The file handed to iFA is not the exported node-item format (an .item from `logic xml-node-export`), or it is empty. Re-export that node and import the exported file.
+20013	导入对象文本格式不正确！	ImportObjectText wants a complete ST object including its declaration part - a bare statement ends here. Get one with `logic read`, edit that, or use the typed writers (`logic body`, `logic new`, `logic dut`).
+20016	导入ST文本失败！	iFA could not parse the text as a whole ST document (PROGRAM ... VAR ... Body ... EndBody ... END_PROGRAM). `logic import` and `logic doc-set` need the full document; `logic body` takes just the body.
+20032	查找EtherCATTask失败	A standard project has no EtherCAT task. Use a normal task instead: `logic task-set -Plc PLC_1 -Argument MainTask -Name "Main,Other"` (the CLI falls back to rewriting the task's POU list and says so).
+20036	PLC或者伺服的名字不能为空！	CreateAndBindAxisToServo needs a PLC-side axis name and a real servo; there is none in a simulated project. Implemented, but needs real hardware (module 10 §10.8.1).
+20044	不能为空！	BindVarToIOChannel needs a real I/O module; without hardware the call is refused before it binds anything (module 10 §10.8.1).
+20055	File does not exist	InstallUserLibrary needs the path of a real library archive exported by the IDE. There is nothing to install in a fresh project.
+20056	library does not exist	UninstallUserLibrary needs a library that is actually installed - list them with `logic libs` first.
+30013	删除的项不存在	iFA-side bug on this build: DeleteTextLists / DeleteTextListItems answer 30013 even for lists that exist, so text lists can only be removed in the IDE (module 10 §10.9.2). Do not retry it.

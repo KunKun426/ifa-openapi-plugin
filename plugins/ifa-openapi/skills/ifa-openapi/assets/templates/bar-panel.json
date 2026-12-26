@@ -1,0 +1,27 @@
+{
+  "id": "bar-panel",
+  "title": "棒图面板",
+  "summary": "按变量清单生成一排棒图 + 名称标签，用于横向对比多个数值。",
+  "parameters": {
+    "page": "棒图面板",
+    "list": "nLevel1,nLevel2,nLevel3",
+    "startX": "180",
+    "step": "200",
+    "topY": "220"
+  },
+  "variables": [
+    { "nameFrom": "list", "dataType": 4, "note": "棒图数值" }
+  ],
+  "page": {
+    "name": "{{page}}",
+    "itemsFrom": "list",
+    "itemElements": [
+      { "type": 702, "name": "棒图_{{item}}", "position": "{{itemX}},{{topY}}", "size": "90,320", "readVariable": "d:0,i:0,n:{{item}}" },
+      { "type": 109, "name": "标签_{{item}}", "position": "{{itemX}},{{itemLabelY}}", "size": "90,40", "text": "{{item}}", "fontSize": 16 }
+    ]
+  },
+  "notes": [
+    "list 用逗号分隔，每个名字建一个 REAL/INT 变量并生成一组棒图 + 标签。",
+    "棒图量程在控件属性里设置；不设置时按数据类型默认量程绘制。"
+  ]
+}

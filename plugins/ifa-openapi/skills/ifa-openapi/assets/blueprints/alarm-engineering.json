@@ -1,0 +1,41 @@
+{
+  "title": "报警工程（PLC 报警位 + HMI 报警条/历史）",
+  "description": "PLC 侧周期性置位两个报警位，HMI 侧生成“报警条 + 报警视图”画面并把网口配置复位为默认值，最后编译并导出交付物。",
+  "solution": { "mode": "new", "name": "报警工程", "folder": "D:\\iFA Evolution Data\\Solutions" },
+  "devices": [
+    { "model": "EVO523", "name": "PLC_1", "deviceType": 0 },
+    { "model": "IT9156E", "name": "HMI_1", "deviceType": 1 }
+  ],
+  "logic": {
+    "globals": [
+      { "name": "bAlarmHigh", "type": "BOOL", "documentation": "料位高报警（示例）" },
+      { "name": "bAlarmLow", "type": "BOOL", "documentation": "料位低报警（示例）" },
+      { "name": "nLevel", "type": "INT", "documentation": "料位模拟值" },
+      { "name": "bSimEnable", "type": "BOOL", "initial": "TRUE", "documentation": "模拟使能" }
+    ],
+    "units": [
+      {
+        "kind": "PRG", "name": "Main",
+        "variables": [
+          { "name": "fbPulse", "type": "TON" },
+          { "name": "bTick", "type": "BOOL", "initial": "FALSE" }
+        ],
+        "body": "(* 1 s 脉冲：把料位值来回推动，越过上下限就报警 *)\nfbPulse(IN := bSimEnable AND NOT fbPulse.Q, PT := T#1s);\nIF fbPulse.Q THEN\n    bTick := NOT bTick;\nEND_IF\nnLevel := SEL(bTick, 20, 80);\nbAlarmHigh := nLevel > 70;\nbAlarmLow := nLevel < 30;"
+      }
+    ],
+    "tasks": [ { "name": "MainTask", "pous": [ "Main" ] } ]
+  },
+  "hmi": {
+    "device": "HMI_1",
+    "networkDefault": true,
+    "recipes": [
+      { "template": "alarm-history", "set": { "page": "报警画面", "title": "报警信息" } }
+    ]
+  },
+  "compile": { "plc": true, "hmi": true, "allowHmiIssues": true },
+  "deliver": { "out": "deliverables", "export": true, "accept": true },
+  "notes": [
+    "报警组/级别/条目用 CLI 创建：hmi alarm-group-add、alarm-level-add、alarm-discrete-add -Variable bAlarmHigh。",
+    "报警视图控件要在属性里选择报警组名，这一步 OpenAPI 没有提供。"
+  ]
+}

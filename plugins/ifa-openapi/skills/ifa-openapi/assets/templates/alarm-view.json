@@ -1,0 +1,27 @@
+{
+  "id": "alarm-view",
+  "title": "报警视图 + 报警条",
+  "summary": "在画面上放一个报警视图和一个报警条，并创建一个 BOOL 报警源变量。",
+  "parameters": {
+    "page": "报警显示",
+    "variable": "bAlarm1",
+    "viewX": "180",
+    "viewY": "220",
+    "barX": "760",
+    "barY": "220"
+  },
+  "variables": [
+    { "nameFrom": "variable", "dataType": 1, "note": "报警源" }
+  ],
+  "page": {
+    "name": "{{page}}",
+    "elements": [
+      { "type": 751, "name": "报警视图", "position": "{{viewX}},{{viewY}}", "size": "540,420" },
+      { "type": 706, "name": "报警条", "position": "{{barX}},{{barY}}", "size": "420,80" }
+    ]
+  },
+  "notes": [
+    "报警视图/报警条本身可以生成；但 iFA 的 CreateDiscreteAlarms 会\"接受即丢弃\"（见模块 10），所以具体报警条目请在 IDE 里建。",
+    "起始画面仍需在 IDE 里点一次。"
+  ]
+}

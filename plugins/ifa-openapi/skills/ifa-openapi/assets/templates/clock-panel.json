@@ -1,0 +1,25 @@
+{
+  "id": "clock-panel",
+  "title": "时钟与日期画面",
+  "summary": "时钟控件 + 日期时间域，用于显示设备时间。",
+  "parameters": {
+    "page": "时钟",
+    "variable": "dtNow",
+    "title": "系统时间"
+  },
+  "variables": [
+    { "nameFrom": "variable", "dataType": 13, "note": "DATETIME 变量" }
+  ],
+  "page": {
+    "name": "{{page}}",
+    "elements": [
+      { "type": 109, "name": "标题", "position": "80,40", "size": "400,50", "text": "{{title}}", "fontSize": 24, "textColor": "333333" },
+      { "type": 764, "name": "时钟_1", "position": "140,140", "size": "320,320" },
+      { "type": 704, "name": "日期时间_1", "position": "520,240", "size": "320,60", "fontSize": 24, "readVariable": "d:0,i:0,n:{{variable}}" }
+    ]
+  },
+  "notes": [
+    "时钟控件直接显示系统时间，不需要变量。",
+    "日期时间域绑定一个 DATETIME 变量（dataType 13）；PLC 侧可用 getDateTime() 写入。"
+  ]
+}

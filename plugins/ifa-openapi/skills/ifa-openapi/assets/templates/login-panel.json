@@ -1,0 +1,24 @@
+{
+  "id": "login-panel",
+  "title": "用户登录与权限",
+  "summary": "登录控件 + 用户视图，用于操作员登录与权限查看。",
+  "parameters": {
+    "page": "用户登录",
+    "title": "请登录",
+    "hint": "输入用户名和密码后按 Enter"
+  },
+  "variables": [],
+  "page": {
+    "name": "{{page}}",
+    "elements": [
+      { "type": 109, "name": "标题", "position": "180,120", "size": "400,60", "text": "{{title}}", "fontSize": 28, "textColor": "333333" },
+      { "type": 109, "name": "提示", "position": "180,190", "size": "460,40", "text": "{{hint}}", "fontSize": 16, "textColor": "888888" },
+      { "type": 714, "name": "登录控件_1", "position": "180,250", "size": "460,220" },
+      { "type": 761, "name": "用户视图_1", "position": "700,120", "size": "420,350" }
+    ]
+  },
+  "notes": [
+    "用户、用户组与权限在 iFA 的“用户与角色”节点里配置（OpenAPI 没有对应接口）。",
+    "登录控件默认使用项目内的用户表；模拟运行时也能登录。"
+  ]
+}

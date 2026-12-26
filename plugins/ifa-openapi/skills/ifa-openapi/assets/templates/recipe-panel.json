@@ -1,0 +1,25 @@
+{
+  "id": "recipe-panel",
+  "title": "配方视图画面",
+  "summary": "配方视图 + 数值显示，用于在触摸屏上切换和下发配方。",
+  "parameters": {
+    "page": "配方",
+    "variable": "nRecipeValue",
+    "title": "配方参数"
+  },
+  "variables": [
+    { "nameFrom": "variable", "dataType": 4, "note": "配方参数示例" }
+  ],
+  "page": {
+    "name": "{{page}}",
+    "elements": [
+      { "type": 109, "name": "标题", "position": "80,40", "size": "500,50", "text": "{{title}}", "fontSize": 24, "textColor": "333333" },
+      { "type": 752, "name": "配方视图_1", "position": "80,110", "size": "820,420" },
+      { "type": 701, "name": "数值_1", "position": "940,120", "size": "180,60", "fontSize": 24, "readVariable": "d:0,i:0,n:{{variable}}", "writeVariable": "d:0,i:0,n:{{variable}}" }
+    ]
+  },
+  "notes": [
+    "配方组与配方条目本身要在 iFA 的“配方”节点里配置（OpenAPI 没有配方数据接口）。",
+    "配方视图控件需要绑定配方组名与 PLC 侧的配方变量，请在控件属性里选择。"
+  ]
+}

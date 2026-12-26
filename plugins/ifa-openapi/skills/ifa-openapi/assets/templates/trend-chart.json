@@ -1,0 +1,26 @@
+{
+  "id": "trend-chart",
+  "title": "趋势曲线画面",
+  "summary": "一条 F(t) 趋势曲线 + 标题，用于观察数值随时间的变化。",
+  "parameters": {
+    "page": "趋势图",
+    "variable": "nValue",
+    "title": "过程值趋势",
+    "dataType": "4"
+  },
+  "variables": [
+    { "nameFrom": "variable", "dataType": 4, "note": "被记录的数值" }
+  ],
+  "page": {
+    "name": "{{page}}",
+    "elements": [
+      { "type": 109, "name": "标题", "position": "80,40", "size": "600,50", "text": "{{title}}", "fontSize": 24, "textColor": "333333" },
+      { "type": 753, "name": "趋势曲线_1", "position": "80,110", "size": "900,420", "readVariable": "d:0,i:0,n:{{variable}}" }
+    ]
+  },
+  "notes": [
+    "趋势曲线的采样周期与记录方式在控件的属性里配置（例如 1 s / 100 点）。",
+    "曲线要看到历史数据，需要先在“记录”节点里为同一个变量建一条数据记录（hmi record-add）。",
+    "变量的量程上下限建议设为真实范围，否则曲线按数据类型的默认量程绘制。"
+  ]
+}

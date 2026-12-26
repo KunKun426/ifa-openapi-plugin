@@ -1,0 +1,26 @@
+{
+  "id": "alarm-history",
+  "title": "报警条 + 报警历史",
+  "summary": "顶部报警条 + 报警视图，用于显示当前报警与历史记录。",
+  "parameters": {
+    "page": "报警历史",
+    "title": "报警信息",
+    "barX": "80",
+    "barY": "100",
+    "viewX": "80",
+    "viewY": "180"
+  },
+  "variables": [],
+  "page": {
+    "name": "{{page}}",
+    "elements": [
+      { "type": 109, "name": "标题", "position": "80,40", "size": "600,50", "text": "{{title}}", "fontSize": 24, "textColor": "333333" },
+      { "type": 706, "name": "报警条_1", "position": "{{barX}},{{barY}}", "size": "900,60" },
+      { "type": 751, "name": "报警视图_1", "position": "{{viewX}},{{viewY}}", "size": "900,360" }
+    ]
+  },
+  "notes": [
+    "报警组、报警级别与报警条目用 CLI 创建：hmi alarm-group-add / alarm-level-add / alarm-discrete-add。",
+    "报警视图默认显示未确认报警；历史记录由“报警记录”组件提供，需要在“记录”节点里建一条报警记录。"
+  ]
+}

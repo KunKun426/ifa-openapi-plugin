@@ -1,0 +1,28 @@
+{
+  "id": "param-grid",
+  "title": "参数设定表",
+  "summary": "按变量清单生成一列“名称 + 可读写数值域”，用于参数整定画面。",
+  "parameters": {
+    "page": "参数设定",
+    "list": "nP1,nP2,nP3,nP4",
+    "labelX": "80",
+    "valueX": "340",
+    "startX": "140",
+    "step": "70"
+  },
+  "variables": [
+    { "nameFrom": "list", "dataType": 4, "note": "可设定参数" }
+  ],
+  "page": {
+    "name": "{{page}}",
+    "itemsFrom": "list",
+    "itemElements": [
+      { "type": 109, "name": "名称_{{item}}", "position": "{{labelX}},{{itemX}}", "size": "220,50", "text": "{{item}}", "fontSize": 18 },
+      { "type": 701, "name": "设定_{{item}}", "position": "{{valueX}},{{itemX}}", "size": "180,50", "fontSize": 18, "readVariable": "d:0,i:0,n:{{item}}", "writeVariable": "d:0,i:0,n:{{item}}" }
+    ]
+  },
+  "notes": [
+    "list 用逗号分隔，每个名字建一个可读写数值变量；这里的 startX 是第一行的 Y 坐标，step 是行距（模板引擎用它做逐项偏移）。",
+    "数值域的编辑方式（弹键盘/步进）在控件属性里配置。"
+  ]
+}

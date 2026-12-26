@@ -1,0 +1,27 @@
+# Locally generated protocol dumps (derived from your installed iFA assemblies)
+plugins/ifa-openapi/skills/ifa-openapi/references/ifa_grpc_api.txt
+plugins/ifa-openapi/skills/ifa-openapi/references/ifa_grpc_methods.csv
+plugins/ifa-openapi/skills/ifa-openapi/references/07-method-index.md
+plugins/ifa-openapi/skills/ifa-openapi/references/08-message-catalog.md
+
+# Optional user-supplied local manual caches (do NOT commit vendor manuals)
+plugins/ifa-openapi/skills/ifa-openapi/references/help/ifa.tsv
+plugins/ifa-openapi/skills/ifa-openapi/references/help/ifa.tsv.gz
+plugins/ifa-openapi/skills/ifa-openapi/references/help/it9000.tsv
+plugins/ifa-openapi/skills/ifa-openapi/references/help/it9000.tsv.gz
+plugins/ifa-openapi/skills/ifa-openapi/references/help/ifa-outline.tsv
+plugins/ifa-openapi/skills/ifa-openapi/references/help/ifa-outline.tsv.gz
+plugins/ifa-openapi/skills/ifa-openapi/assets/fault-codes.tsv
+plugins/ifa-openapi/skills/ifa-openapi/assets/fault-codes.tsv.gz
+plugins/ifa-openapi/skills/ifa-openapi/references/12-ifa-help-index.md
+plugins/ifa-openapi/skills/ifa-openapi/references/14-hmi-run-and-simulation.md
+plugins/ifa-openapi/skills/ifa-openapi/references/15-hmi-system-functions.md
+plugins/ifa-openapi/skills/ifa-openapi/references/16-hmi-events-and-animation.md
+
+# Build / test / runtime artifacts
+deliverables/
+out/
+*.log
+*.zip
+.DS_Store
+Thumbs.db

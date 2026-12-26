@@ -1,0 +1,41 @@
+{
+  "name": "ifa-openapi",
+  "version": "0.16.4+codex.20261226203500",
+  "description": "Drive the Inovance iFA Evolution PLC engineering software through its built-in gRPC OpenAPI, including an end-to-end requirement-to-deliverable automation loop.",
+  "author": {
+    "name": "LiuYukun"
+  },
+  "keywords": [
+    "ifa",
+    "inovance",
+    "plc",
+    "grpc",
+    "openapi",
+    "automation"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "iFA OpenAPI \u81ea\u52a8\u5316",
+    "shortDescription": "\u7528\u81ea\u7136\u8bed\u8a00\u9a71\u52a8 iFA Evolution \u7684\u5de5\u7a0b\u3001\u8bbe\u5907\u3001\u903b\u8f91\u4e0e HMI \u81ea\u52a8\u5316\u3002",
+    "longDescription": "iFA Evolution \u5728\u672c\u5730 127.0.0.1:9000 \u4ee5\u660e\u6587 HTTP/2 \u66b4\u9732\u4e86\u4e00\u5957 gRPC OpenAPI\uff087 \u4e2a\u5bf9\u5916\u670d\u52a1\u3001224 \u4e2a RPC\uff0c\u8986\u76d6\u5de5\u7a0b\u4e0e\u89e3\u51b3\u65b9\u6848\u3001\u8bbe\u5907\u4e0e\u786c\u4ef6\u7ec4\u6001\u3001PLC \u903b\u8f91\u7f16\u7a0b\u3001HMI \u7ec4\u6001\u3001\u7f16\u8bd1\u4e0b\u8f7d\u7b49\uff09\u3002\u672c\u63d2\u4ef6\u628a\u8fd9\u4e9b\u80fd\u529b\u6309\u6a21\u5757\u6574\u7406\u6210\u6280\u80fd\u4e0e\u53c2\u8003\u8d44\u6599\uff0c\u5e76\u81ea\u5e26\u52a8\u6001 gRPC \u5ba2\u6237\u7aef\u4e0e\u7edf\u4e00\u81ea\u52a8\u5316 CLI\uff1a\u5c31\u7eea\u68c0\u6d4b\u3001\u8bbe\u5907\u578b\u53f7\u53d1\u73b0\u4e0e\u6821\u9a8c\u3001\u5de5\u7a0b\u5feb\u7167\u56de\u6eda\u3001ST \u903b\u8f91\u7f16\u5199\u4e0e\u8bfb\u56de\u3001\u4efb\u52a1\u7ed1\u5b9a\u3001\u7f16\u8bd1\u9519\u8bef\u81ea\u4fee\u590d\u95ed\u73af\u3001HMI \u6570\u636e\u9762\u751f\u6210\u3001\u4ea4\u4ed8\u5bfc\u51fa\u4e0e\u9a8c\u6536\u3002\u65e0\u9700\u4efb\u4f55\u4ee3\u7801\u751f\u6210\uff0c\u5347\u7ea7 iFA \u540e\u81ea\u52a8\u91cd\u65b0\u63d0\u53d6\u534f\u8bae\u3002",
+    "developerName": "LiuYukun",
+    "category": "Productivity",
+    "capabilities": [
+      "Project",
+      "Device configuration",
+      "PLC logic",
+      "HMI",
+      "Code generation",
+      "Device scan and download",
+      "Compile and diagnostics",
+      "End-to-end automation",
+      "Snapshot and rollback"
+    ],
+    "brandColor": "#0B7285",
+    "defaultPrompt": [
+      "\u770b\u770b iFA \u73b0\u5728\u6253\u5f00\u4e86\u54ea\u4e2a\u5de5\u7a0b\uff0c\u90fd\u6709\u54ea\u4e9b\u8bbe\u5907\u3002",
+      "\u5e2e\u6211\u5728 iFA \u91cc\u65b0\u5efa\u4e00\u4e2a ST \u7a0b\u5e8f\u5355\u5143\u5e76\u5199\u597d\u903b\u8f91\u3002",
+      "\u628a iFA \u5de5\u7a0b\u91cc\u7684 HMI \u53d8\u91cf\u8868\u5bfc\u51fa\u6765\u7ed9\u6211\u770b\u770b\u3002"
+    ]
+  }
+}

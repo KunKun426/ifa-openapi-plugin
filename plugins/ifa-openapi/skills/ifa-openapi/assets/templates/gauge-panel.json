@@ -1,0 +1,27 @@
+{
+  "id": "gauge-panel",
+  "title": "数值仪表盘",
+  "summary": "量表 + 数值显示 + 单位标签，用于显示单个关键数值。",
+  "parameters": {
+    "page": "仪表盘",
+    "variable": "nSpeed",
+    "title": "主轴转速",
+    "unit": "rpm"
+  },
+  "variables": [
+    { "nameFrom": "variable", "dataType": 4, "note": "被显示的数值" }
+  ],
+  "page": {
+    "name": "{{page}}",
+    "elements": [
+      { "type": 109, "name": "标题", "position": "80,40", "size": "400,50", "text": "{{title}}", "fontSize": 24, "textColor": "333333" },
+      { "type": 762, "name": "量表_1", "position": "120,120", "size": "380,380", "readVariable": "d:0,i:0,n:{{variable}}" },
+      { "type": 701, "name": "数值_1", "position": "540,220", "size": "200,70", "fontSize": 32, "readVariable": "d:0,i:0,n:{{variable}}" },
+      { "type": 109, "name": "单位", "position": "540,300", "size": "200,40", "text": "{{unit}}", "fontSize": 20, "textColor": "666666" }
+    ]
+  },
+  "notes": [
+    "量表的量程请在控件属性里按工艺范围设置（默认按变量数据类型）。",
+    "数值_1 只做显示；要允许操作员改写，把 writeVariable 也指向同一个变量即可。"
+  ]
+}

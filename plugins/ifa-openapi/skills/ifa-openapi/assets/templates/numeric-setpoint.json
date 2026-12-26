@@ -1,0 +1,28 @@
+{
+  "id": "numeric-setpoint",
+  "title": "参数设定 + 棒图显示",
+  "summary": "一个数值输入域（读写同一变量）+ 一个跟随显示的棒图，可加名称标签。",
+  "parameters": {
+    "page": "参数设定",
+    "variable": "rSpeed",
+    "dataType": "10",
+    "label": "速度设定"
+  },
+  "variables": [
+    { "nameFrom": "variable", "dataTypeFrom": "dataType", "note": "参数" }
+  ],
+  "page": {
+    "name": "{{page}}",
+    "elements": [
+      { "type": 109, "name": "标签", "position": "180,240", "size": "160,40", "text": "{{label}}", "fontSize": 18 },
+      {
+        "type": 701, "name": "输入", "position": "360,232", "size": "160,56",
+        "readVariable": "d:0,i:0,n:{{variable}}", "writeVariable": "d:0,i:0,n:{{variable}}"
+      },
+      { "type": 702, "name": "棒图", "position": "620,200", "size": "120,320", "readVariable": "d:0,i:0,n:{{variable}}" }
+    ]
+  },
+  "notes": [
+    "数值IO域（701）不能绑定 BOOL；dataType 用 4=INT / 10=REAL 这样的数字。"
+  ]
+}

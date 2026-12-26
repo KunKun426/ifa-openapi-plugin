@@ -1,0 +1,20 @@
+{
+  "name": "ifa-openapi-plugin",
+  "interface": {
+    "displayName": "iFA OpenAPI Plugin"
+  },
+  "plugins": [
+    {
+      "name": "ifa-openapi",
+      "source": {
+        "source": "local",
+        "path": "./plugins/ifa-openapi"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "title": "点灯工程（PLC 闪烁 + HMI 按钮控制）",
+  "description": "最小可运行的完整工程：一个 PLC、一个 HMI、三个全局变量、一个 500 ms 闪烁程序、一个带按钮和指示灯的起始画面，编译通过并导出交付物。",
+  "solution": { "mode": "new", "name": "点灯工程", "folder": "D:\\iFA Evolution Data\\Solutions" },
+  "devices": [
+    { "model": "EVO523", "name": "PLC_1", "deviceType": 0 },
+    { "model": "IT9156E", "name": "HMI_1", "deviceType": 1 }
+  ],
+  "logic": {
+    "globals": [
+      { "name": "bEnable", "type": "BOOL", "initial": "TRUE", "documentation": "点灯使能：TRUE 时灯开始闪烁" },
+      { "name": "bLamp", "type": "BOOL", "documentation": "灯输出：500 ms 亮 / 500 ms 灭" },
+      { "name": "nFlashCount", "type": "DINT", "documentation": "闪烁次数累计" }
+    ],
+    "units": [
+      {
+        "kind": "PRG", "name": "Main",
+        "variables": [
+          { "name": "fbT", "type": "TON" },
+          { "name": "bToggle", "type": "BOOL", "initial": "FALSE" },
+          { "name": "bReset", "type": "BOOL", "initial": "FALSE" }
+        ],
+        "body": "fbT(IN := bEnable AND NOT bReset, PT := T#500ms);\nIF fbT.Q THEN\n    bToggle := NOT bToggle;\n    nFlashCount := nFlashCount + 1;\n    bReset := TRUE;\nELSE\n    bReset := FALSE;\nEND_IF\nbLamp := bToggle AND bEnable;"
+      }
+    ],
+    "tasks": [ { "name": "MainTask", "pous": [ "Main" ] } ]
+  },
+  "hmi": {
+    "device": "HMI_1",
+    "networkDefault": true,
+    "recipes": [
+      { "template": "button-lamp", "set": { "page": "主画面", "variable": "bLamp", "label": "按下切换", "offColor": "FF0000", "onColor": "008000" } }
+    ]
+  },
+  "compile": { "plc": true, "hmi": true, "allowHmiIssues": true },
+  "deliver": { "out": "deliverables", "export": true, "accept": true },
+  "notes": [
+    "按钮的点击动作与起始画面仍需在 IDE 里各点一次（见 references/10-known-limitations.md §10.9.5）。",
+    "allowHmiIssues=true 是因为全新 HMI 必然剩“起始画面为空”一条；把起始画面点好后可以改成 false，让蓝图在有任何校验问题时直接失败。"
+  ]
+}

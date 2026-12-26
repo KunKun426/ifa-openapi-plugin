@@ -1,0 +1,38 @@
+{
+  "title": "参数设定工程（PLC 参数 + HMI 设定表）",
+  "description": "四个可读写参数挂在 GVL 上，HMI 侧用 param-grid 配方生成“名称 + 数值域”的参数设定画面。",
+  "solution": { "mode": "new", "name": "参数设定工程", "folder": "D:\\iFA Evolution Data\\Solutions" },
+  "devices": [
+    { "model": "EVO523", "name": "PLC_1", "deviceType": 0 },
+    { "model": "IT9156E", "name": "HMI_1", "deviceType": 1 }
+  ],
+  "logic": {
+    "globals": [
+      { "name": "nP1", "type": "REAL", "initial": "1.0", "documentation": "参数 1（示例：目标温度）" },
+      { "name": "nP2", "type": "REAL", "initial": "50.0", "documentation": "参数 2（示例：上限）" },
+      { "name": "nP3", "type": "REAL", "initial": "0.0", "documentation": "参数 3（示例：下限）" },
+      { "name": "nP4", "type": "REAL", "initial": "10.0", "documentation": "参数 4（示例：滤波时间）" }
+    ],
+    "units": [
+      {
+        "kind": "PRG", "name": "Main",
+        "variables": [ { "name": "nSum", "type": "REAL", "initial": "0.0" } ],
+        "body": "(* 参数示例程序：把四个参数求和，便于确认 HMI 写入生效 *)\nnSum := nP1 + nP2 + nP3 + nP4;"
+      }
+    ],
+    "tasks": [ { "name": "MainTask", "pous": [ "Main" ] } ]
+  },
+  "hmi": {
+    "device": "HMI_1",
+    "networkDefault": true,
+    "recipes": [
+      { "template": "param-grid", "set": { "page": "参数设定", "list": "nP1,nP2,nP3,nP4", "labelX": "120", "valueX": "420", "startX": "160", "step": "70" } }
+    ]
+  },
+  "compile": { "plc": true, "hmi": true, "allowHmiIssues": true },
+  "deliver": { "out": "deliverables", "export": true, "accept": true },
+  "notes": [
+    "参数变量的量程与小数位建议在 HMI 变量属性里按工艺设置（OpenAPI 建变量时用的是数据类型默认值）。",
+    "startX 是首行 Y 坐标、step 是行距——模板引擎用它做逐项偏移。"
+  ]
+}

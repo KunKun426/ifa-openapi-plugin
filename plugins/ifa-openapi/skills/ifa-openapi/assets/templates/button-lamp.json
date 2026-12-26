@@ -1,0 +1,40 @@
+{
+  "id": "button-lamp",
+  "title": "按钮控制指示灯",
+  "summary": "一个按钮 + 一个指示灯：点击按钮切换 BOOL 变量，灯按 0/1 显示红/绿。",
+  "parameters": {
+    "page": "按钮灯",
+    "variable": "bLamp",
+    "label": "按下切换",
+    "offColor": "FF0000",
+    "onColor": "008000"
+  },
+  "variables": [
+    { "nameFrom": "variable", "dataType": 1, "note": "灯状态" }
+  ],
+  "page": {
+    "name": "{{page}}",
+    "elements": [
+      {
+        "type": 103, "name": "指示灯", "position": "760,270", "size": "120,120",
+        "brush": { "color": "{{offColor}}" },
+        "animation": {
+          "variable": "d:0,i:0,n:{{variable}}", "expression": "{{variable}}",
+          "states": [
+            { "value": "0", "color": "{{offColor}}" },
+            { "value": "1", "color": "{{onColor}}" }
+          ]
+        }
+      },
+      {
+        "type": 109, "name": "按钮_切换", "position": "420,300", "size": "140,60",
+        "text": "{{label}}", "fontSize": 18,
+        "event": { "trigger": "MouseLeftBtnRelease", "func": "invertBit", "variable": "d:0,i:0,n:{{variable}}" }
+      }
+    ]
+  },
+  "notes": [
+    "按钮的点击动作无法通过文件通道写入（iFA 核查器会清空 functions，见模块 11 §11.14）——页面生成后请在 IDE 里给按钮补一次事件：右键按钮 → 事件 → 左键释放 → 取反(invertBit)。",
+    "起始画面仍需在 IDE 里点一次（右键画面 → 设为起始画面），否则仿真里是空白。"
+  ]
+}
