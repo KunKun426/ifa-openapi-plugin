@@ -151,6 +151,8 @@ param(
     [string]$Batch,
     # selftest: run the offline and read-only groups only (no scratch objects are created).
     [switch]$SkipWrites,
+    # selftest: also skip live endpoint checks (for CI or machines without iFA running).
+    [switch]$SkipLive,
     # project open/new: do NOT pre-close the current project.
     [switch]$NoCloseCurrent,
     # skip the automatic save that follows every mutating command.
@@ -1619,7 +1621,10 @@ function Invoke-IfaSelftest {
     $projectOpen = $false
     if ($live) { try { $projectOpen = $null -ne (Get-IfaSolutionSummary) } catch { $projectOpen = $false } }
 
-    Add-Check 'live' 'endpoint' 'ok' { if ($live) { 'ok' } else { 'no-endpoint' } }
+    Add-Check 'live' 'endpoint' 'ok' {
+        if ($SkipLive) { return 'skipped' }
+        if ($live) { 'ok' } else { 'no-endpoint' }
+    }
     Add-Check 'live' 'registered-services' 'ok' {
         if (-not $live) { return 'skipped' }
         $h = Get-IfaHealth
@@ -1632,6 +1637,7 @@ function Invoke-IfaSelftest {
     # This package is meant to be handed to another machine, where iFA may sit somewhere
     # unusual, so the documented escape hatch has to actually work.
     Add-Check 'live' 'api-dir-env' 'ok' {
+        if ($SkipLive -or -not $live) { return 'skipped' }
         $apiDir = (Initialize-IfaSchema).ApiDir
         $previous = $env:IFA_OPENAPI_API_DIR
         try {
@@ -1795,11 +1801,13 @@ function Invoke-IfaSelftest {
         if ("$list" -match [regex]::Escape($id)) { 'ok' } else { 'not-listed' }
     }
     Add-Check 'known-broken' 'export-formula' 'business-fail' {
-        $h = @(Get-IfaHmiList); if (-not $projectOpen -or -not $h.Count) { return 'skipped' }
+        if ($SkipLive -or -not $projectOpen) { return 'skipped' }
+        $h = @(Get-IfaHmiList); if (-not $h.Count) { return 'skipped' }
         Get-IfaCallStatus 'OpenApiView.v1.IViewDeviceProtoService/ExportFormula' @{ deviceId = $h[0].sDeviceId; filePath = (Join-Path (Get-IfaStateRoot) 'selftest-formula.dat') }
     }
     Add-Check 'known-broken' 'plcopenxml-path' 'unimplemented' {
-        $p = @(Get-IfaPlcList); if (-not $projectOpen -or -not $p.Count) { return 'skipped' }
+        if ($SkipLive -or -not $projectOpen) { return 'skipped' }
+        $p = @(Get-IfaPlcList); if (-not $p.Count) { return 'skipped' }
         Get-IfaCallStatus 'DeviceSystem.v1.IDeviceSystemService/GetPLCopenXmlPath' @{ deviceId = $p[0].sDeviceId }
     }
     # Measured 2026-09-16: DeleteTextListItems answers 30013 删除的项不存在 for a list that exists and

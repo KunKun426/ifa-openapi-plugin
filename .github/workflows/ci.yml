@@ -43,7 +43,7 @@ jobs:
 
       - name: Run plugin offline selftest (PowerShell 7)
         shell: pwsh
-        run: pwsh -NoProfile -File plugins/ifa-openapi/scripts/ifa.ps1 selftest -SkipWrites
+        run: pwsh -NoProfile -File plugins/ifa-openapi/scripts/ifa.ps1 selftest -SkipWrites -SkipLive
 
       - name: Check Markdown relative links & forbidden vendor files
         shell: pwsh
