@@ -7,21 +7,15 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { IfaGrpcClient } from './lib/grpc-client.mjs';
 import { exportStWorkspace, applyStWorkspace } from './lib/st-workspace.mjs';
+import { MODE_RANK, normalizeMode, preflightRpc } from './lib/risk-policy.mjs';
+import { buildExtraTools } from './lib/extra-tools.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ENDPOINT = process.env.IFA_ENDPOINT || 'http://127.0.0.1:9000';
 const MODE = normalizeMode(process.env.IFA_MODE || 'readonly');
 const TIMEOUT_MS = Number(process.env.IFA_TIMEOUT_MS || 30000);
 const PROTOCOL_VERSION = '2024-11-05';
-const SERVER_INFO = { name: 'ifa-openapi-mcp', version: '0.17.0' };
-
-const MODE_RANK = { readonly: 0, edit: 1, full: 2 };
-
-function normalizeMode(val) {
-  const m = String(val || 'readonly').trim().toLowerCase();
-  if (m === 'readonly' || m === 'edit' || m === 'full') return m;
-  return 'readonly';
-}
+const SERVER_INFO = { name: 'ifa-openapi-mcp', version: '0.18.0' };
 
 function loadErrorHints() {
   const hints = new Map();
@@ -637,26 +631,31 @@ const TOOLS = [
   {
     name: 'ifa_project_close',
     minMode: 'full',
-    description: 'Close the active solution (requires confirm=true; defaults to save=true to avoid blocking on the unsaved-changes modal prompt).',
+    description: 'Close the active solution (requires confirm=true; defaults to save=true to avoid blocking on the unsaved-changes modal prompt; save=false without popup-watch requires allowModalRisk=true).',
     inputSchema: {
       type: 'object',
       properties: {
         save: { type: 'boolean', description: 'Save before closing (default true to avoid modal prompts)' },
         confirm: { type: 'boolean', description: 'Must be true' },
+        allowModalRisk: { type: 'boolean', description: 'Explicit opt-in if save=false while popup-watch is inactive' },
       },
       required: ['confirm'],
     },
-    async handler({ save = true, confirm }) {
-      if (confirm !== true) throw new Error('CloseProject refused: pass confirm=true explicitly.');
-      return attachHint(await client.call('Project.v1.IProjectService/CloseProject', {
-        isSave: save ? 'true' : 'false',
-      }));
+    async handler({ save = true, confirm, allowModalRisk = false }) {
+      const body = { isSave: save ? 'true' : 'false' };
+      const check = preflightRpc('Project.v1.IProjectService/CloseProject', body, {
+        currentMode: MODE,
+        confirm,
+        allowModalRisk,
+      });
+      const res = attachHint(await client.call('Project.v1.IProjectService/CloseProject', body));
+      return check.warnings.length ? { ...res, safetyWarnings: check.warnings } : res;
     },
   },
   {
     name: 'ifa_rpc_call',
     minMode: 'full',
-    description: 'Invoke any live gRPC method discovered by ServerReflection (requires confirm=true). Warning: rejected device/hardware RPCs (e.g. AddSubDevice) can block on elevated modal dialogs.',
+    description: 'Invoke any live gRPC method discovered by ServerReflection (requires confirm=true). Runs risk-policy preflight guards against unattended modal-risk and crash-risk RPCs.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -664,15 +663,39 @@ const TOOLS = [
         body: { type: 'object', description: 'Request JSON object' },
         timeoutMs: { type: 'integer', description: 'Timeout in ms (default 30000)' },
         confirm: { type: 'boolean', description: 'Must be true' },
+        allowModalRisk: { type: 'boolean', description: 'Explicit opt-in for modal-risk RPCs when popup-watch is inactive' },
+        allowCrashRisk: { type: 'boolean', description: 'Explicit opt-in for known crash/data-loss RPCs' },
       },
       required: ['method', 'confirm'],
     },
-    async handler({ method, body = {}, timeoutMs, confirm }) {
-      if (confirm !== true) throw new Error('Raw RPC call refused: pass confirm=true explicitly.');
-      return attachHint(await client.call(method, body, { timeoutMs: timeoutMs || TIMEOUT_MS }));
+    async handler({ method, body = {}, timeoutMs, confirm, allowModalRisk = false, allowCrashRisk = false }) {
+      const reg = await client.loadSchema();
+      const resolved = reg.resolveMethod(method);
+      const check = preflightRpc(resolved.fullName, body, {
+        currentMode: MODE,
+        confirm,
+        allowModalRisk,
+        allowCrashRisk,
+        registry: reg,
+      });
+      const res = attachHint(await client.call(resolved.fullName, body, { timeoutMs: timeoutMs || TIMEOUT_MS }));
+      return check.warnings.length ? { ...res, safetyWarnings: check.warnings } : res;
     },
   },
 ];
+
+TOOLS.push(
+  ...buildExtraTools({
+    client,
+    mode: MODE,
+    timeoutMs: TIMEOUT_MS,
+    attachHint,
+    resolvePlcId,
+    resolveHmi,
+    stripQuotes,
+    flattenNodes,
+  })
+);
 
 const TOOL_MAP = new Map(TOOLS.map((t) => [t.name, t]));
 

@@ -16,6 +16,17 @@ import {
 } from '../lib/proto-codec.mjs';
 import { IfaGrpcClient, frameGrpcMessage, unframeGrpcMessages } from '../lib/grpc-client.mjs';
 import { exportStWorkspace, applyStWorkspace } from '../lib/st-workspace.mjs';
+import {
+  classifyRpc,
+  checkPopupWatcherState,
+  validateAlarmLevelsPayload,
+  preflightRpc,
+} from '../lib/risk-policy.mjs';
+import { searchRpcs, summarizeRegistryCapabilities, runCompatProbe } from '../lib/rpc-catalog.mjs';
+import { planHmiLayout } from '../lib/hmi-layout.mjs';
+import { buildPlcOpenXml, inspectPlcOpenXml, diffPlcOpenXml } from '../lib/plcopenxml.mjs';
+import { listLocalExImportSchemas, inspectExImportSchema, buildCsvFromRows } from '../lib/eximport.mjs';
+import { probeLocalSimulators, validateSimTestPlan, evaluateSimAssertions } from '../lib/sim-plan.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 let passed = 0;
@@ -548,6 +559,266 @@ try {
     assert.equal(responses.get(2).result.isError, undefined);
     const delRes = JSON.parse(responses.get(2).result.content[0].text);
     assert.equal(delRes.code, 0);
+  });
+
+  await test('risk-policy: classifies modes, guards modals/crashes/colors, checks popup state', async () => {
+    assert.equal(classifyRpc('Project.v1.IProjectService/GetPlcs').minMode, 'readonly');
+    assert.equal(classifyRpc('OpenApiLogic.v1.ILogicDeviceService/CreateStructType').minMode, 'edit');
+    assert.equal(classifyRpc('DeviceSystem.v1.IDeviceSystemService/DeleteDevice').minMode, 'full');
+    assert.equal(classifyRpc('DeviceSystem.v1.IDeviceSystemService/DeviceOnline').interactive, true);
+    assert.equal(classifyRpc('OpenApiView.v1.IViewDeviceProtoService/CreateLinker').crashRisk, true);
+
+    const deadWatcher = { active: false, reason: 'state-file-missing' };
+    assert.throws(
+      () => preflightRpc('Project.v1.IProjectService/CloseProject', { isSave: 'false' }, {
+        currentMode: 'full', confirm: true, watcherState: deadWatcher,
+      }),
+      /popup watcher/i
+    );
+    assert.throws(
+      () => preflightRpc('DeviceSystem.v1.IDeviceSystemService/AddSubDevice', {}, {
+        currentMode: 'full', confirm: true, watcherState: deadWatcher,
+      }),
+      /当前设备不支持/
+    );
+    assert.throws(
+      () => preflightRpc('OpenApiView.v1.IViewDeviceProtoService/CreateLinker', {}, {
+        currentMode: 'full', confirm: true, watcherState: deadWatcher,
+      }),
+      /allowCrashRisk=true/
+    );
+    assert.throws(() => validateAlarmLevelsPayload([{ name: 'High' }]), /activeColor/);
+    validateAlarmLevelsPayload([{
+      name: 'High',
+      activeColor: { backgroundColor: '#f00', fontColor: '#fff', isFlashing: false },
+      recoverColor: { backgroundColor: '#0f0', fontColor: '#000', isFlashing: false },
+      confirmColor: { backgroundColor: '#ff0', fontColor: '#000', isFlashing: false },
+    }]);
+
+    // Unknown field caught against live reflection registry
+    const c = new IfaGrpcClient({ endpoint });
+    try {
+      const reg = await c.loadSchema();
+      assert.throws(
+        () => preflightRpc('Project.v1.IProjectService/HasActiveProject', { bogus: 1 }, {
+          currentMode: 'readonly', registry: reg,
+        }),
+        /Unknown request field/
+      );
+    } finally {
+      c.close();
+    }
+
+    const tmpState = fs.mkdtempSync(path.join(os.tmpdir(), 'ifa-watch-'));
+    try {
+      const stateFile = path.join(tmpState, 'popup-watch.state.json');
+      fs.writeFileSync(stateFile, JSON.stringify({ pid: process.pid, started: '2026-12-26', elevation: true }));
+      assert.equal(checkPopupWatcherState({ statePath: stateFile, pidAliveFn: () => true }).active, true);
+      assert.equal(checkPopupWatcherState({ statePath: stateFile, pidAliveFn: () => false }).active, false);
+    } finally {
+      fs.rmSync(tmpState, { recursive: true, force: true });
+    }
+  });
+
+  await test('rpc-catalog: search filters, capability summary, and read-only compat probe', async () => {
+    const c = new IfaGrpcClient({ endpoint });
+    try {
+      const reg = await c.loadSchema();
+      const found = searchRpcs(reg, { query: 'GetMd5', minMode: 'readonly' });
+      assert.ok(found.totalMatched >= 1);
+      assert.ok(found.items.some((i) => i.name === 'GetMd5CodeByDeviceName'));
+
+      const caps = summarizeRegistryCapabilities(reg);
+      assert.ok(caps.methodCount >= 10);
+      assert.equal(typeof caps.features.stRoundTrip, 'boolean');
+
+      const probe = await runCompatProbe(c, { ifaBinDir: path.join(os.tmpdir(), 'no-such-ifa-bin') });
+      assert.equal(probe.project.active, true);
+      assert.equal(probe.controllerCatalog.md5ExtraQuotes, null);
+      assert.ok(probe.automationPlanes.plane1_openApi.includes('live RPCs'));
+    } finally {
+      c.close();
+    }
+  });
+
+  await test('hmi-layout: grid solver, bounds check, and overlap detection', () => {
+    const okPlan = planHmiLayout({
+      canvas: { width: 800, height: 480 },
+      grid: { x: 20, y: 20, width: 760, cols: 2, gapX: 20, gapY: 20 },
+      widgets: [
+        { kind: 'button', name: 'btnStart', text: 'Start', height: 48 },
+        { kind: 'button', name: 'btnStop', text: 'Stop', height: 48 },
+        { kind: 'indicator', name: 'ledRun', width: 48, height: 48 },
+      ],
+    });
+    assert.equal(okPlan.ok, true);
+    assert.equal(okPlan.widgets.length, 3);
+    assert.equal(okPlan.widgets[0].elementName, '按钮');
+    assert.equal(okPlan.widgets[1].x, 410);
+    assert.equal(okPlan.widgets[2].y, 88);
+
+    const badBounds = planHmiLayout({
+      canvas: { width: 200, height: 100 },
+      widgets: [{ kind: 'button', x: 150, y: 20, width: 100, height: 40 }],
+    });
+    assert.equal(badBounds.ok, false);
+    assert.match(badBounds.errors[0], /exceeds canvas/);
+
+    const badOverlap = planHmiLayout({
+      canvas: { width: 400, height: 200 },
+      widgets: [
+        { kind: 'rect', name: 'A', x: 10, y: 10, width: 100, height: 50 },
+        { kind: 'rect', name: 'B', x: 50, y: 30, width: 100, height: 50 },
+      ],
+    });
+    assert.equal(badOverlap.ok, false);
+    assert.match(badOverlap.errors[0], /Overlap/);
+  });
+
+  await test('plcopenxml: build, escape, inspect, and diff tc6_0201 XML', () => {
+    const xml1 = buildPlcOpenXml({
+      projectName: 'Demo',
+      dataTypes: [{ name: 'E_Mode', kind: 'enum', values: [{ name: 'IDLE', value: 0 }, { name: 'RUN', value: 1 }] }],
+      pous: [{
+        name: 'Main',
+        pouType: 'program',
+        localVars: [{ name: 'bFlag', type: 'BOOL', initialValue: 'FALSE' }],
+        stBody: 'IF a < b & c > d THEN bFlag := TRUE; END_IF;',
+      }],
+      globalVars: [{ name: 'GVL_Main', vars: [{ name: 'gCount', type: 'INT' }] }],
+    });
+    const info1 = inspectPlcOpenXml(xml1);
+    assert.equal(info1.isPlcOpenXml, true);
+    assert.equal(info1.isTc60201, true);
+    assert.deepEqual(info1.dataTypes, ['E_Mode']);
+    assert.deepEqual(info1.pous.map((p) => p.name), ['Main']);
+    assert.deepEqual(info1.pous[0].languages, ['ST']);
+    assert.ok(xml1.includes('a &lt; b &amp; c &gt; d'));
+
+    const xml2 = buildPlcOpenXml({
+      projectName: 'Demo',
+      dataTypes: [{ name: 'E_Mode', kind: 'enum', values: [{ name: 'IDLE', value: 0 }] }],
+      pous: [
+        { name: 'Main', pouType: 'program', stBody: '' },
+        { name: 'FB_Valve', pouType: 'functionBlock', stBody: '' },
+      ],
+      globalVars: [{ name: 'GVL_Main', vars: [] }],
+    });
+    const diff = diffPlcOpenXml(xml1, xml2);
+    assert.deepEqual(diff.pous.added, ['FB_Valve']);
+    assert.deepEqual(diff.pous.removed, []);
+  });
+
+  await test('eximport: local schema inspection, strict CSV, and path traversal block', () => {
+    const tmpBin = fs.mkdtempSync(path.join(os.tmpdir(), 'ifa-bin-'));
+    try {
+      const exDir = path.join(tmpBin, 'Config', 'ExImport');
+      fs.mkdirSync(path.join(exDir, 'GraphImport'), { recursive: true });
+      fs.mkdirSync(path.join(tmpBin, 'Api', 'Schema', 'XML'), { recursive: true });
+      fs.writeFileSync(path.join(tmpBin, 'Api', 'Schema', 'XML', 'tc6_xml_v201.xsd'), '<xs:schema/>');
+      fs.writeFileSync(path.join(exDir, 'GraphImport', 'PushButtonImport.json'), JSON.stringify({ Type: '' }));
+      fs.writeFileSync(path.join(exDir, 'VariableExImport.json'), JSON.stringify({
+        Type: 'Variable',
+        Format: { Length: 2 },
+        Content: {
+          Variable: [{
+            Title: 'Variables',
+            SheetIndex: 0,
+            DBName: 'Var',
+            Column: [
+              { Name: 'Name', DBName: 'name', Required: true },
+              { Name: 'DataType', DBName: 'dataType', Required: true },
+            ],
+          }],
+        },
+      }));
+
+      const list = listLocalExImportSchemas(tmpBin);
+      assert.equal(list.found, true);
+      assert.equal(list.topLevelCount, 1);
+      assert.equal(list.graphImportCount, 1);
+      assert.equal(list.plcOpenXsdPresent, true);
+
+      const schema = inspectExImportSchema('VariableExImport', tmpBin);
+      assert.equal(schema.tables[0].columns.length, 2);
+
+      const built = buildCsvFromRows(schema.tables[0].columns, [{ name: 'bStart,1', dataType: 'BOOL' }]);
+      assert.ok(built.csv.startsWith('\uFEFFName,DataType\r\n'));
+      assert.ok(built.csv.includes('"bStart,1",BOOL'));
+
+      assert.throws(() => buildCsvFromRows(schema.tables[0].columns, [{ name: 'x' }]), /missing required/);
+      assert.throws(() => buildCsvFromRows(schema.tables[0].columns, [{ name: 'x', dataType: 'BOOL', extra: 1 }]), /unknown keys/);
+      assert.throws(() => inspectExImportSchema('../../etc/passwd', tmpBin), /inside Config/);
+    } finally {
+      fs.rmSync(tmpBin, { recursive: true, force: true });
+    }
+  });
+
+  await test('sim-plan: local simulator probe, plan validation, and assertion evaluation', () => {
+    const tmpBin = fs.mkdtempSync(path.join(os.tmpdir(), 'ifa-sim-'));
+    try {
+      fs.mkdirSync(path.join(tmpBin, 'Config', 'ExImport'), { recursive: true });
+      fs.mkdirSync(path.join(tmpBin, 'PLCSim'), { recursive: true });
+      fs.writeFileSync(path.join(tmpBin, 'PLCSim', 'PLCSimulate.exe'), '');
+      fs.writeFileSync(path.join(tmpBin, 'PLCSim', 'index.html'), '<html/>');
+      fs.writeFileSync(path.join(tmpBin, 'PLCSim', 'ServerConfig.ini'), 'ProductName=MockOpcUa\nSoftwareVersion=1.0\nMaxSessionCount=10\n');
+      fs.writeFileSync(path.join(tmpBin, 'PLCSim', 'PLCSIMStart.cfg'), 'PLCTYPE=0\n');
+      fs.writeFileSync(path.join(tmpBin, 'FA.VariableSimulator.exe'), '');
+
+      const sim = probeLocalSimulators(tmpBin);
+      assert.equal(sim.found, true);
+      assert.equal(sim.plcSimExe, true);
+      assert.equal(sim.variableSimulatorExe, true);
+      assert.equal(sim.opcUa.productName, 'MockOpcUa');
+
+      const plan = {
+        protocol: 'opcua',
+        endpoint: 'opc.tcp://127.0.0.1:4840',
+        cases: [{
+          name: 'motor_start',
+          waitMs: 100,
+          assertions: [
+            { tag: 'bRunning', op: 'eq', expected: true },
+            { tag: 'rSpeed', op: 'approx', expected: 1500, tolerance: 5 },
+          ],
+        }],
+      };
+      assert.equal(validateSimTestPlan(plan).valid, true);
+      const passRes = evaluateSimAssertions(plan.cases[0], { bRunning: true, rSpeed: 1498 });
+      assert.equal(passRes.passed, true);
+      const failRes = evaluateSimAssertions(plan.cases[0], { bRunning: true });
+      assert.equal(failRes.passed, false);
+      assert.equal(failRes.details[1].missing, true);
+    } finally {
+      fs.rmSync(tmpBin, { recursive: true, force: true });
+    }
+  });
+
+  await test('mcp server (v0.18.0 readonly): catalog search/call, compat probe, XML & layout dryRun', async () => {
+    const { responses } = await mcpCallSequence({ IFA_ENDPOINT: endpoint, IFA_MODE: 'readonly' }, [
+      { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2024-11-05' } },
+      { jsonrpc: '2.0', id: 2, method: 'tools/list' },
+      { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'ifa_search_rpcs', arguments: { query: 'HasActiveProject' } } },
+      { jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'ifa_call_catalog_rpc', arguments: { method: 'Project.v1.IProjectService/HasActiveProject', body: {} } } },
+      { jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'ifa_call_catalog_rpc', arguments: { method: 'OpenApiLogic.v1.ILogicDeviceService/ImportSTSourceFile', body: {} } } },
+      { jsonrpc: '2.0', id: 6, method: 'tools/call', params: { name: 'ifa_compat_probe', arguments: {} } },
+      { jsonrpc: '2.0', id: 7, method: 'tools/call', params: { name: 'ifa_plcopenxml_build', arguments: { projectName: 'T', pous: [{ name: 'P1', pouType: 'program', stBody: '' }] } } },
+    ]);
+    assert.equal(responses.get(1).result.serverInfo.version, '0.18.0');
+    const names = responses.get(2).result.tools.map((t) => t.name);
+    for (const expected of ['ifa_search_rpcs', 'ifa_call_catalog_rpc', 'ifa_compat_probe', 'ifa_popup_watch_status', 'ifa_plcopenxml_build', 'ifa_sim_probe_local']) {
+      assert.ok(names.includes(expected), `missing ${expected}`);
+    }
+    const found = JSON.parse(responses.get(3).result.content[0].text);
+    assert.equal(found.totalMatched, 1);
+    const roCall = JSON.parse(responses.get(4).result.content[0].text);
+    assert.equal(roCall.data, true);
+    assert.equal(responses.get(5).result.isError, true);
+    assert.match(responses.get(5).result.content[0].text, /requires IFA_MODE=edit/);
+    const probe = JSON.parse(responses.get(6).result.content[0].text);
+    assert.ok(probe.capabilities.methodCount >= 10);
+    const xmlOut = JSON.parse(responses.get(7).result.content[0].text);
+    assert.equal(xmlOut.summary.isTc60201, true);
   });
 
   console.log(`\nALL ${passed} TESTS PASSED`);

@@ -11,7 +11,7 @@ The Chinese install guide is [安装说明.md](安装说明.md); the plugin's ow
 | Item | Value |
 | --- | --- |
 | Package | `ifa-openapi-plugin` |
-| Version | `0.17.0` (see `plugins/ifa-openapi/.codex-plugin/plugin.json`; the `+codex.<stamp>` suffix is Codex's cache key) |
+| Version | `0.18.0` (see `plugins/ifa-openapi/.codex-plugin/plugin.json`; the `+codex.<stamp>` suffix is Codex's cache key) |
 | License | MIT ([LICENSE](LICENSE)) — see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) |
 | PowerShell Plugin Needs | PowerShell 7+ (`pwsh`), iFA Evolution installed and running, Codex desktop |
 | Node.js MCP Server Needs | Node.js ≥ 18 (**no `pwsh` 7, no `npm install`, no vendor DLLs** — uses live gRPC ServerReflection; see [mcp/README.md](mcp/README.md)) |
@@ -24,7 +24,7 @@ The Chinese install guide is [安装说明.md](安装说明.md); the plugin's ow
 >
 > **Two interfaces in one repo:**
 > 1. **PowerShell 7 Codex Plugin & CLI** (`plugins/ifa-openapi/`) — end-to-end JSON blueprints, multi-project batching, popup watcher / self-heal, and direct xlsx/docx/PNG deliverables & acceptance reports.
-> 2. **Zero-dependency Node.js MCP Server** (`mcp/`) — works with Claude Desktop, Cursor, OpenCode, etc. over stdio using live gRPC `ServerReflection` (no `pwsh` 7, no vendor DLLs), with `readonly` / `edit` / `full` safety modes, native ST workspace round-trip with rollback, and native HMI element-level APIs on iFA V1.5.3.5+. See [mcp/README.md](mcp/README.md).
+> 2. **Zero-dependency Node.js MCP Server** (`mcp/`) — works with Claude Desktop, Cursor, OpenCode, Codex, etc. over stdio using live gRPC `ServerReflection` (no `pwsh` 7, no vendor DLLs). Covers **221/221 live RPCs** via searchable catalog + safety preflight (`readonly` / `edit` / `full`, modal/crash/color guards, `popup-watch` heartbeat check), native ST workspace round-trip with rollback, declarative HMI layout engine (V1.5.3.5+), PLCopen XML `tc6_0201` builder/differ, local `Config\ExImport` schema/CSV builder, and read-only `PLCSim`/OPC UA probe. See [mcp/README.md](mcp/README.md) and [references/22-full-automation-architecture.md](plugins/ifa-openapi/skills/ifa-openapi/references/22-full-automation-architecture.md).
 
 ## Install
 

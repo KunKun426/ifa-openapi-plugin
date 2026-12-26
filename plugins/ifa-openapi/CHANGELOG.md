@@ -6,6 +6,23 @@
 
 每一条都对应一次真机实测；没有实测过的能力不会写在这里。
 
+## 0.18.0 - 2026-12-26 (四平面全覆盖架构 + 动态 221-RPC 目录 + 弹窗预检护栏 + PLCopenXML / ExImport / 仿真规划)
+
+* **动态全量 gRPC API 覆盖（221/221 live RPCs）**：
+  * 新增 `mcp/lib/risk-policy.mjs`：统一对 7 个服务全部 221+ RPC（含未来新增接口）进行 `readonly` / `edit` / `full` 分级、反射字段名预校验、`popup-watch.state.json` 心跳探测、弹窗阻塞拦截（`CloseProject(save=false)`、`AddSubDevice`、在线/下载/扫描 RPC）、崩溃/丢数据拦截（`CreateLinker`、`CreateLink`、`ChangeHMINetWorkToDefault`）以及 `CreateAlarmLevels` 必填颜色对象守卫；
+  * 新增 `mcp/lib/rpc-catalog.mjs`：`ifa_search_rpcs` + `ifa_call_catalog_rpc`（`readonly` 模式下即可安全调用全部只读 RPC，无需切到 `full`）以及纯只读 `ifa_compat_probe` 四平面能力矩阵探测；
+  * 新增 `mcp/lib/extra-tools.mjs`：补齐 PLC（`PRG/FB/FC/Method/Action/Group`、`Struct/Enum/Alias/Union` 原生 DUT CRUD、GVL、Task、用户库、`ExportSTSourceFileWithRelated`、`Get/SetDeviceIPInProject`）、Device/Project（创建/改名/删除、端口、协议、树节点、`ConnectHMIToPLC`）、HMI 数据面与 V1.5.3.5 原生屏/GraphSymbol 属性读写（报警、记录、文本列表、计划、周期、连接、变量表、变量安全上下限、`Get/UpdateScreenProperty`、`GetAvailableGraphSymbolElement`）。
+* **声明式 HMI 页面布局引擎（`mcp/lib/hmi-layout.mjs`）**：`ifa_hmi_apply_layout` 支持别名映射、网格自动排版、画布越界与元素重叠离线检测、`dryRun: true` 预览以及落屏后回读校验。
+* **格式交换与仿真规划模块（零依赖离线可用）**：
+  * `mcp/lib/plcopenxml.mjs`：IEC 61131-3 `tc6_0201` XML 构建、摘要检查与差分对比（`ifa_plcopenxml_build` / `ifa_plcopenxml_inspect`）；
+  * `mcp/lib/eximport.mjs`：运行时只读读取本机 `Bin\Config\ExImport\*.json`（不随包分发厂商文件），生成带 UTF-8 BOM 的严格校验 CSV（`ifa_eximport_list` / `inspect` / `build_csv`）；
+  * `mcp/lib/sim-plan.mjs`：只读探测本机 `PLCSim`、内嵌 `InovanceOpcUaServer`（`ServerConfig.ini`）、Web 诊断与 `FA.VariableSimulator.exe`（`ifa_sim_probe_local`），并提供声明式 OPC UA / Modbus 测试用例校验与断言引擎（`ifa_sim_validate_plan`）。*注：无头拉起 `PLCSim` 及真实 OPC UA / Modbus 驱动仍待真机实测验证。*
+* **文档与 CI 维护**：
+  * 新增 `references/22-full-automation-architecture.md`，完整记录 221-RPC 实测缺口审计、四平面架构及自动化上限边界；确认 `popup-watch.ps1` 在 Windows PowerShell 5.1 下 AST 解析为 0 错误；
+  * 修正下方 `0.17.0` 记录中的 CI 参数（实际执行 `selftest -SkipWrites -SkipLive`）；
+  * `.github/workflows/ci.yml` 升级 `actions/checkout@v7` 与 `actions/setup-node@v7` 以消除 Node 20 弃用告警；
+  * `mcp/test/run-tests.mjs` 扩充至 **13 项**纯离线单测/集成测试。
+
 ## 0.17.0 - 2026-12-26 (零依赖 Node.js MCP Server + CI + V1.5.3.5 实测发现 + 文档一致性清理)
 
 * **新增零依赖 Node.js 动态反射 gRPC + MCP Server（`mcp/`）**：
@@ -14,7 +31,7 @@
   * 内置 3 级安全权限分级 `IFA_MODE=readonly|edit|full`（默认 `readonly`），破坏性/原始 RPC 调用强制要求 `confirm: true`，`ifa_project_save` 内置空设备模型防误覆盖守卫；
   * 新增 **原生 ST 往返工作区**（`ifa_st_workspace_export` / `ifa_st_workspace_apply`）：按对象导出 `.st` + SHA-256 基线清单、写回前漂移检测、编译门禁失败自动回滚、自动跳过 `SYS_VAR`；
   * 新增离线测试套件 `mcp/test/run-tests.mjs`（内置 Mock HTTP/2 gRPC + `ServerReflection` 服务端，覆盖编解码、权限分级、ST 往返与回滚、MCP stdio 握手）。
-* **新增 GitHub Actions CI（`.github/workflows/ci.yml`）**：在 `windows-latest`（自带真实 `pwsh` 7 和 Node.js 22）自动执行 `mcp/test/run-tests.mjs`、PowerShell UTF-8 AST 解析、JSON 解析、`ifa.ps1 selftest -SkipWrites`、Markdown 相对断链校验及厂商版权词/禁止文件守卫。
+* **新增 GitHub Actions CI（`.github/workflows/ci.yml`）**：在 `windows-latest`（自带真实 `pwsh` 7 和 Node.js 22）自动执行 `mcp/test/run-tests.mjs`、PowerShell UTF-8 AST 解析、JSON 解析、`ifa.ps1 selftest -SkipWrites -SkipLive`、Markdown 相对断链校验及厂商版权词/禁止文件守卫。
 * **iFA Evolution `V1R5C3B5.R.2`（V1.5.3.5）实测发现与 bug 修复**：
   * 实测确认 View 服务由 64 个增至 **80 个 RPC**，新开放的 HMI 元素级 CRUD（`GetAvailableGraphElement`、`CreateScreenElement`、`GetScreenElements`、`GetScreenElementProperty`、`UpdateScreenElementProperty`、`DeleteScreenElements`）全部验证通过（已封装进 MCP 工具）；
   * 实测确认 `ExportSTSourceFile` / `ImportSTSourceFile`（字节级 1:1 往返）与 `GetPlcNodeItemsToXml`（`tc6_0201`）可用；
