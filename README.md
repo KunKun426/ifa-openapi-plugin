@@ -11,20 +11,20 @@ The Chinese install guide is [安装说明.md](安装说明.md); the plugin's ow
 | Item | Value |
 | --- | --- |
 | Package | `ifa-openapi-plugin` |
-| Version | `0.16.4` (see `plugins/ifa-openapi/.codex-plugin/plugin.json`; the `+codex.<stamp>` suffix is Codex's cache key) |
+| Version | `0.17.0` (see `plugins/ifa-openapi/.codex-plugin/plugin.json`; the `+codex.<stamp>` suffix is Codex's cache key) |
 | License | MIT ([LICENSE](LICENSE)) — see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) |
-| Needs | PowerShell 7+ (`pwsh`), iFA Evolution installed and running, Codex desktop |
-| Does not need | Python, Node, Excel, Word, any SDK - the plugin writes its own xlsx/docx/PNG deliverables |
+| PowerShell Plugin Needs | PowerShell 7+ (`pwsh`), iFA Evolution installed and running, Codex desktop |
+| Node.js MCP Server Needs | Node.js ≥ 18 (**no `pwsh` 7, no `npm install`, no vendor DLLs** — uses live gRPC ServerReflection; see [mcp/README.md](mcp/README.md)) |
+| Does not need | Python, Excel, Word, any SDK - the plugin writes its own xlsx/docx/PNG deliverables |
 
 > **Unofficial / non-affiliation notice:** This is an independent open-source tool, not affiliated
 > with or endorsed by Shenzhen Inovance Technology Co., Ltd. (汇川技术). Vendor PDF manuals,
 > extracted fault-code tables, and generated `.proto`/RPC dumps are **not** bundled here; see
 > [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 >
-> **How this differs from MCP servers:** Instead of wrapping iFA in a Node.js or Python MCP server,
-> this ships as a zero-dependency PowerShell 7 Codex plugin/skill that reads protobuf descriptors
-> straight from your local iFA installation, supports end-to-end JSON blueprints (including
-> multi-project batching), and writes xlsx/docx/PNG deliverables and acceptance reports directly.
+> **Two interfaces in one repo:**
+> 1. **PowerShell 7 Codex Plugin & CLI** (`plugins/ifa-openapi/`) — end-to-end JSON blueprints, multi-project batching, popup watcher / self-heal, and direct xlsx/docx/PNG deliverables & acceptance reports.
+> 2. **Zero-dependency Node.js MCP Server** (`mcp/`) — works with Claude Desktop, Cursor, OpenCode, etc. over stdio using live gRPC `ServerReflection` (no `pwsh` 7, no vendor DLLs), with `readonly` / `edit` / `full` safety modes, native ST workspace round-trip with rollback, and native HMI element-level APIs on iFA V1.5.3.5+. See [mcp/README.md](mcp/README.md).
 
 ## Install
 
@@ -117,11 +117,19 @@ them. Undo with `schtasks /delete /tn ifa-openapi-start-ifa /f` and
 
 The OpenAPI is not the whole IDE. Safety PLC, motion control / CAM, drive parameterisation, online
 monitoring and forcing, project protection and users, firmware/project upgrades and simulation have
-no API at all. Two steps stay manual even in the parts that do work: the HMI **start page** (one IDE
-click) and each generated button's **click action** (the verifier empties imported event functions).
-The per-RPC verdicts, including which operations need a person in front of the machine, are in
-`references/10-known-limitations.md`, `17-documented-vs-api-coverage.md` and
-`21-dangerous-interfaces.md` inside the plugin.
+no API at all. On iFA **V1.5.3.5 (`V1R5C3B5.R.2`)**, native HMI screen element-level CRUD RPCs
+(`CreateScreenElement`, `GetScreenElements`, `GetScreenElementProperty`,
+`UpdateScreenElementProperty`, `DeleteScreenElements`) are available and verified; on older builds
+use the file-channel builder. Two steps remain manual unless scripted via UIA: the HMI **start page**
+and each generated button's **click action**. See the current effective status summary at the top
+of `references/10-known-limitations.md`, plus `17-documented-vs-api-coverage.md` and
+`21-dangerous-interfaces.md`.
+
+### Roadmap (P2)
+
+- Optional PLCSIM + Modbus TCP runtime assertion step inside `accept` reports.
+- Modular split of `ifa.ps1` / `IfaOpenApi.psm1` into focused PowerShell sub-modules.
+- Optional elevated UIA helper for the remaining HMI start-page / click-action steps.
 
 ## Uninstall
 

@@ -202,7 +202,7 @@ repeatable instead of accumulating objects:
 | `hmi graph-group-add`, `hmi vartable-group-add` | `CreateGraphGroup`, `CreateVarTableGroup` | both work and are verified through the child list |
 | `hmi device-id -Name <hmi>` | `GetViewDeviceIdByName` | works |
 | `hmi linkers` | `GetAllLinkers` | works (also tolerates the empty-list throw) |
-| `hmi net-default -Hmi <name>` | `ChangeHMINetWorkToDefault` | **the only write RPC for the device configuration, and it works**: on a fresh HMI it removed all four `LAN1/LAN2 IP地址/子网掩码为空` verifier errors (4 issues -> 1). The remaining one is the missing start page - see `10-known-limitations.md` 10.9.5/10.9.6 |
+| `hmi net-default -Hmi <name>` | `ChangeHMINetWorkToDefault` | **risky — prefer setting LAN IP/subnet in the IDE**: on a fresh page-less HMI it clears the four `LAN1/LAN2 IP地址/子网掩码为空` errors, but subsequent page operations can leave `devicedata.ldb` with an empty `HMIEntity` store (see `11-hmi-page-format.md` §11.13.1 and `10-known-limitations.md` summary) |
 | `hmi script-export -Name <script> -Out <file>` / `hmi script-import -Name <script> -File <f> [-Node <parent>]` | `ExportScript` / `ImportScript` | implemented; the export writes a file, the import needs the script's parent node (defaults to 脚本) |
 | `hmi formula-import -File <archive>` | `ImportFormula` | implemented - note that its sibling `ExportFormula` is broken (`business-fail:2`), so a formula archive has to come from the IDE |
 | `hmi download -Text <panel IP> [-Plc <plc> -Model <plcIP>] -Force` | `HMICompileDownload` / `HMILinkPLCAndCompileDownload` | implemented; compiles and pushes to a real panel, so `-Force` is required |

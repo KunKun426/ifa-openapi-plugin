@@ -1,7 +1,28 @@
 # Module 10 — Known limitations
 
-Read this before promising a user anything. Everything here was observed on a live
-iFA Evolution V1R5C2B5.R.2 installation, not inferred from the protocol files.
+Read this before promising a user anything. Historical probe logs below span two iFA builds
+(`V1R5C2B5.R.2` in 2026-09 and `V1R5C3B5.R.2` / V1.5.3.5 in 2026-12); **always trust the current
+effective summary table right below** over older chronological notes.
+
+## Current effective status summary (read this first)
+
+| Capability | Status (`V1R5C2B5.R.2`) | Status (`V1R5C3B5.R.2` / V1.5.3.5, probed 2026-12-26) | Recommended approach |
+| --- | --- | --- | --- |
+| Live gRPC ServerReflection (`127.0.0.1:9000`) | Live (7 services) | Live (7 services, 221 RPCs) | Zero-dependency Node.js MCP (`mcp/server.mjs`) or `ifa.ps1` |
+| PLC ST round-trip (`ExportSTSourceFile` / `ImportSTSourceFile`) | Verified | **Verified** (8 ms export, 25 ms import, byte-exact readback) | `logic` CLI or MCP `ifa_st_workspace_export` / `apply` |
+| PLCopen XML export (`GetPlcNodeItemsToXml`) | Untested | **Verified** (`tc6_0201` XML in 13 ms) | `ifa_export_plc_xml` / CLI |
+| HMI screen element-level CRUD (`CreateScreenElement`, `GetScreenElements`, `GetScreenElementProperty`, `UpdateScreenElementProperty`, `DeleteScreenElements`) | **Absent** (64 RPCs on View) | **Verified** (80 RPCs on View! Button `301` / circle `103` created, `Size` updated `108,36` → `180,64`, circle deleted & verified) | On V1.5.3.5+ use native element RPCs (MCP `ifa_hmi_*_element*`); on older builds use file-channel `hmi page-build` |
+| HMI available control discovery (`GetAvailableGraphElement`) | Absent | **Verified** (returns live `typeId` + Chinese control name, incl. `770 审计视图`) | Prefer live discovery over static tables |
+| `GetAllControllerDeviceTypeInfos` / `GetMd5CodeByDeviceName` | Not documented | **Verified** (`GetAllControllerDeviceTypeInfos` works with no project open; `GetMd5CodeByDeviceName` wraps MD5 in extra quotes — strip them! `GL20-1600END` returns MD5 under `deviceType` `1`, `4`, `5`, unknown returns `10038`) | Use `ifa_controller_types` / `ifa_get_md5` |
+| `AddInputOutputModule` / `AddNetworkSlaveModule` / `AddServoSystem` / `AddInputOutputModuleOfCoupler` | Failed (`10004/10005/10006`) + left orphan racks | **Removed** from the V1R5C3B5.R.2 protocol DLLs | Configure IO/servos/slaves in the IDE |
+| `AddSubDevice` | Failed (`code=2`) + debris (`IfaOpenApi.psm1` had a `portId` bug, fixed to `parentId` in v0.17.0) | **Timed out (30 s × 2)** on `Inovance_Bus` + `GL20-1600END` (`deviceType` 4/5 MD5s); tree unchanged | Do **not** run unattended — may raise modal dialogs |
+| `ChangeHMINetWorkToDefault` (`hmi net-default`) | **Risky** (clears 4 LAN errors on page-less HMI, but later page ops can wipe `HMIEntity` in `devicedata.ldb` — see `11-hmi-page-format.md` §11.13.1) | Not re-tested; treat as risky | Configure LAN IP/subnet in the IDE (`alarm-engineering.json` defaults `networkDefault: false`) |
+| HMI start page & button click event | IDE-only (`30015` on 运行配置; verifier clears generated events) | Still IDE-only unless native property path proves otherwise | Finish page content first, then set start page / click action in the IDE |
+| Modal WPF dialogs (`编译`, unsaved close, failed device ops) | Require elevated helper (UIPI) | Same: `Bin\iFA.exe` runs elevated; non-elevated shells cannot dismiss dialogs | Register `ifa.ps1 watch-popups register`, always pass `isSave=true` when closing, avoid speculative failing RPCs |
+
+> **Chronological archive below:** Sections 10.1–10.9 preserve the original 2026-09 probe notes for
+> traceability. Where an older note says "no element-level API" (§10.3) or "network config can be
+> automated" (§10.9.6), the summary table above supersedes it.
 
 ## 10.1 Declared but not implemented
 

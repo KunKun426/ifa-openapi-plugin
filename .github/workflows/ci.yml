@@ -1,0 +1,85 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Run zero-dependency Node.js gRPC + MCP offline test suite
+        shell: pwsh
+        run: node mcp/test/run-tests.mjs
+
+      - name: Check PowerShell AST syntax & JSON validity
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $psFiles = Get-ChildItem -Recurse -File | Where-Object { $_.Extension -in '.ps1','.psm1' }
+          foreach ($f in $psFiles) {
+            $tokens = $null; $errs = $null
+            $raw = [IO.File]::ReadAllText($f.FullName, [Text.Encoding]::UTF8)
+            [void][System.Management.Automation.Language.Parser]::ParseInput($raw, $f.FullName, [ref]$tokens, [ref]$errs)
+            if ($errs.Count -gt 0) {
+              $msg = ($errs | ForEach-Object { "L$($_.Extent.StartLineNumber): $($_.Message)" }) -join '; '
+              throw "Parse error in $($f.FullName): $msg"
+            }
+          }
+          $jsonFiles = Get-ChildItem -Recurse -File | Where-Object { $_.Extension -eq '.json' }
+          foreach ($f in $jsonFiles) {
+            $null = [IO.File]::ReadAllText($f.FullName, [Text.Encoding]::UTF8) | ConvertFrom-Json
+          }
+          Write-Host "Checked $($psFiles.Count) PowerShell files and $($jsonFiles.Count) JSON files."
+
+      - name: Run plugin offline selftest (PowerShell 7)
+        shell: pwsh
+        run: pwsh -NoProfile -File plugins/ifa-openapi/scripts/ifa.ps1 selftest -SkipWrites
+
+      - name: Check Markdown relative links & forbidden vendor files
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = (Get-Location).Path
+          $forbidden = Get-ChildItem -Recurse -File | Where-Object {
+            $_.FullName -notmatch '\\\.git\\' -and
+            $_.Name -match '^(ifa\.tsv|it9000\.tsv|ifa-outline\.tsv|fault-codes\.tsv|07-method-index\.md|08-message-catalog\.md|ifa_grpc_methods\.csv|12-ifa-help-index\.md|14-hmi-run-and-simulation\.md|15-hmi-system-functions\.md|16-hmi-events-and-animation\.md)'
+          }
+          if ($forbidden) { throw "Forbidden vendor-derived files committed: $($forbidden.FullName -join ', ')" }
+
+          $mdFiles = Get-ChildItem -Recurse -Filter '*.md' | Where-Object { $_.FullName -notmatch '\\\.git\\' }
+          $broken = @()
+          foreach ($md in $mdFiles) {
+            $content = [IO.File]::ReadAllText($md.FullName, [Text.Encoding]::UTF8)
+            foreach ($m in [regex]::Matches($content, '\[[^\]]+\]\(([^)]+)\)')) {
+              $t = $m.Groups[1].Value.Trim()
+              if ($t -match '^(https?:|mailto:|#)') { continue }
+              $clean = ($t -split '#')[0]
+              if (-not $clean) { continue }
+              $resolved = Join-Path $md.DirectoryName ($clean -replace '/', '\')
+              if (-not (Test-Path -LiteralPath $resolved)) {
+                $broken += "$($md.FullName.Substring($root.Length+1)) -> $t"
+              }
+            }
+          }
+          if ($broken.Count -gt 0) { throw "Broken relative Markdown links:`n$($broken -join "`n")" }
+
+          $textFiles = Get-ChildItem -Recurse -File | Where-Object {
+            $_.FullName -notmatch '\\\.git\\' -and
+            $_.Name -notin 'CHANGELOG.md','THIRD_PARTY_NOTICES.md','.gitignore','ci.yml' -and
+            $_.Extension -in '.md','.ps1','.psm1','.mjs','.json','.tsv'
+          }
+          $hits = Select-String -Path $textFiles.FullName -Pattern '版权所有|著作权|保留一切权利|侵权必究' -Encoding UTF8
+          if ($hits) {
+            throw "Restricted vendor copyright text detected:`n$(($hits | ForEach-Object { "$($_.Path):L$($_.LineNumber)" }) -join "`n")"
+          }
+          Write-Host "Checked $($mdFiles.Count) Markdown files; 0 broken links, 0 forbidden files, 0 copyright hits."

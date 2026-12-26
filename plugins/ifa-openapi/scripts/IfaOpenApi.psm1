@@ -1,4 +1,4 @@
-<#
+﻿<#
     IfaOpenApi — reusable client for the iFA Evolution gRPC OpenAPI.
 
     The module loads the protobuf schema straight out of the installed protocol
@@ -2654,7 +2654,7 @@ function Invoke-IfaSubDevice {
         [string]$EntityId2
     )
     switch ($Action) {
-        'add' { $method = 'AddSubDevice'; $body = @{ portId = $ParentId; subDeviceMd5Code = $Md5; subDeviceName = $Name } }
+        'add' { $method = 'AddSubDevice'; $body = @{ parentId = $ParentId; subDeviceMd5Code = $Md5; subDeviceName = $Name; subDeviceOrder = $Order } }
         'delete' { $method = 'DeleteSubDevice'; $body = @{ subDeviceEntityId = $EntityId } }
         'copy' { $method = 'CopySubDevice'; $body = @{ subDeviceEntityId = $EntityId } }
         'paste' { $method = 'PasteSubDevice'; $body = @{ parentId = $ParentId; subDeviceEntityId = $EntityId } }

@@ -1,6 +1,6 @@
 {
   "title": "报警工程（PLC 报警位 + HMI 报警条/历史）",
-  "description": "PLC 侧周期性置位两个报警位，HMI 侧生成“报警条 + 报警视图”画面并把网口配置复位为默认值，最后编译并导出交付物。",
+  "description": "PLC 侧周期性置位两个报警位，HMI 侧生成“报警条 + 报警视图”画面（默认不调用有风险的网口复位接口），最后编译并导出交付物。",
   "solution": { "mode": "new", "name": "报警工程", "folder": "D:\\iFA Evolution Data\\Solutions" },
   "devices": [
     { "model": "EVO523", "name": "PLC_1", "deviceType": 0 },
@@ -27,7 +27,7 @@
   },
   "hmi": {
     "device": "HMI_1",
-    "networkDefault": true,
+    "networkDefault": false,
     "recipes": [
       { "template": "alarm-history", "set": { "page": "报警画面", "title": "报警信息" } }
     ]
@@ -36,6 +36,7 @@
   "deliver": { "out": "deliverables", "export": true, "accept": true },
   "notes": [
     "报警组/级别/条目用 CLI 创建：hmi alarm-group-add、alarm-level-add、alarm-discrete-add -Variable bAlarmHigh。",
-    "报警视图控件要在属性里选择报警组名，这一步 OpenAPI 没有提供。"
+    "报警视图控件要在属性里选择报警组名，这一步 OpenAPI 没有提供。",
+    "networkDefault 默认改为 false：实测 ChangeHMINetWorkToDefault 后续新建画面时可能导致设备库异常（见 references/11-hmi-page-format.md §11.13.1），建议在 IDE 中配置网口。"
   ]
 }

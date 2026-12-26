@@ -6,6 +6,25 @@
 
 每一条都对应一次真机实测；没有实测过的能力不会写在这里。
 
+## 0.17.0 - 2026-12-26 (零依赖 Node.js MCP Server + CI + V1.5.3.5 实测发现 + 文档一致性清理)
+
+* **新增零依赖 Node.js 动态反射 gRPC + MCP Server（`mcp/`）**：
+  * 纯 Node.js ≥ 18 内置模块（`http2`、`fs`、`path`、`crypto`），无需 `npm install`、无需加载厂商 DLL、无需 PowerShell 7；
+  * 通过 `grpc.reflection.v1alpha.ServerReflection` 在线拉取全部 7 个服务 / 221 RPC / 414 Message / 15 Enum；
+  * 内置 3 级安全权限分级 `IFA_MODE=readonly|edit|full`（默认 `readonly`），破坏性/原始 RPC 调用强制要求 `confirm: true`，`ifa_project_save` 内置空设备模型防误覆盖守卫；
+  * 新增 **原生 ST 往返工作区**（`ifa_st_workspace_export` / `ifa_st_workspace_apply`）：按对象导出 `.st` + SHA-256 基线清单、写回前漂移检测、编译门禁失败自动回滚、自动跳过 `SYS_VAR`；
+  * 新增离线测试套件 `mcp/test/run-tests.mjs`（内置 Mock HTTP/2 gRPC + `ServerReflection` 服务端，覆盖编解码、权限分级、ST 往返与回滚、MCP stdio 握手）。
+* **新增 GitHub Actions CI（`.github/workflows/ci.yml`）**：在 `windows-latest`（自带真实 `pwsh` 7 和 Node.js 22）自动执行 `mcp/test/run-tests.mjs`、PowerShell UTF-8 AST 解析、JSON 解析、`ifa.ps1 selftest -SkipWrites`、Markdown 相对断链校验及厂商版权词/禁止文件守卫。
+* **iFA Evolution `V1R5C3B5.R.2`（V1.5.3.5）实测发现与 bug 修复**：
+  * 实测确认 View 服务由 64 个增至 **80 个 RPC**，新开放的 HMI 元素级 CRUD（`GetAvailableGraphElement`、`CreateScreenElement`、`GetScreenElements`、`GetScreenElementProperty`、`UpdateScreenElementProperty`、`DeleteScreenElements`）全部验证通过（已封装进 MCP 工具）；
+  * 实测确认 `ExportSTSourceFile` / `ImportSTSourceFile`（字节级 1:1 往返）与 `GetPlcNodeItemsToXml`（`tc6_0201`）可用；
+  * 实测确认 `GetAllControllerDeviceTypeInfos` 无工程打开也可查询，且 `GetMd5CodeByDeviceName` 返回值自带多余双引号（MCP 已自动剥离）；`GL20-1600END` 在 `deviceType=1/4/5` 有返回；
+  * 实测确认旧版 `AddInputOutputModule` / `AddNetworkSlaveModule` / `AddServoSystem` / `AddInputOutputModuleOfCoupler` 四个 RPC 已从 V1R5C3B5.R.2 协议 DLL 中移除；
+  * **修 bug**：`IfaOpenApi.psm1` 中 `Invoke-IfaSubDevice -Action add` 原误传 `portId`，已修正为 proto 实际字段名 `parentId` 并补上 `subDeviceOrder`；记录实测 `AddSubDevice` 对 `Inovance_Bus` + `GL20-1600END` 超时 30 s 且可能弹模态框的风险；
+  * `assets/error-codes.tsv` 新增实测业务码 `10038`、`10045`、`20015`。
+* **消除文档前后矛盾**：在 `references/10-known-limitations.md` 顶部增加“当前生效状态总表”，消除旧版 §10.3 与 §10.3.2/§11.14 冲突；统一 `ChangeHMINetWorkToDefault` 为高风险慎用（`references/04-hmi-view.md`、`assets/blueprints/alarm-engineering.json` 默认 `networkDefault: false`）。
+* **弹窗风险防护**：MCP 的 `ifa_compile`、`ifa_project_close`（默认 `save: true`）、`ifa_rpc_call` 显式标注 WPF 提权弹窗风险与 `watch-popups` 提醒。
+
 ## 0.16.4 - 2026-12-26 (开源合规清理版)
 
 * **移除受版权限制的厂商资料与派生全文**：不再随包分发官方 PDF 手册缓存（`references/help/ifa.tsv.gz`、`it9000.tsv.gz`、`ifa-outline.tsv.gz`）、手册逐字摘录（`12-ifa-help-index.md`、`14-hmi-run-and-simulation.md`、`15-hmi-system-functions.md`、`16-hmi-events-and-animation.md` 以及 `13-hmi-control-catalogue.md` 中的手册正文）、故障码全文表（`assets/fault-codes.tsv.gz`），以及由厂商协议程序集导出的目录文件（`07-method-index.md`、`08-message-catalog.md`、`ifa_grpc_methods.csv`）。
