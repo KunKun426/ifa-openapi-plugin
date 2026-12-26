@@ -11,6 +11,8 @@ import { ELEMENT_ALIASES, planHmiLayout, applyHmiLayout } from './hmi-layout.mjs
 import { buildPlcOpenXml, inspectPlcOpenXml, diffPlcOpenXml } from './plcopenxml.mjs';
 import { listLocalExImportSchemas, inspectExImportSchema, buildCsvFromRows } from './eximport.mjs';
 import { probeLocalSimulators, validateSimTestPlan, evaluateSimAssertions } from './sim-plan.mjs';
+import { runModbusSimPlan } from './modbus-tcp.mjs';
+import { buildAcceptanceSummary, writeAcceptanceBundle } from './report.mjs';
 
 const NUMERIC_BOUNDS = {
   Int8: ['-128', '127'],
@@ -433,14 +435,14 @@ export function buildExtraTools({ client, mode, timeoutMs, attachHint, resolvePl
     {
       name: 'ifa_plcopenxml_build',
       minMode: 'readonly',
-      description: 'Generate valid IEC 61131-3 PLCopen XML (tc6_0201) offline from structured POUs, dataTypes, and globalVars.',
+      description: 'Generate valid IEC 61131-3 PLCopen XML (tc6_0201) offline from structured POUs (supports ST stBody and verified LD ldRungs), dataTypes, and globalVars.',
       inputSchema: {
         type: 'object',
         properties: {
           projectName: { type: 'string' },
           author: { type: 'string' },
           dataTypes: { type: 'array', items: { type: 'object' } },
-          pous: { type: 'array', items: { type: 'object' } },
+          pous: { type: 'array', items: { type: 'object' }, description: 'Each POU accepts stBody (ST) or ldRungs: [{ contacts: [{ variable, negated? }], coil: { variable, negated?, storage? } }] (LD)' },
           globalVars: { type: 'array', items: { type: 'object' } },
         },
       },
@@ -530,6 +532,54 @@ export function buildExtraTools({ client, mode, timeoutMs, attachHint, resolvePl
         if (!validation.valid || !sampleReadings) return validation;
         const results = plan.cases.map((c) => evaluateSimAssertions(c, sampleReadings[c.name] || {}));
         return { ...validation, results };
+      },
+    },
+    {
+      name: 'ifa_modbus_run_plan',
+      minMode: 'full',
+      description: 'Execute a declarative Modbus TCP test plan (coil/di/hr/hr16s/ir/hr32i/hr32f) against PLCSim or a test PLC, evaluate assertions, and optionally write an acceptance bundle (requires confirm=true).',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          plan: { type: 'object', description: '{ protocol: "modbus", endpoint: "modbus://127.0.0.1:502/1", cases: [...] }' },
+          reportDir: { type: 'string', description: 'Optional directory to write acceptance-report.md, .json, and .xlsx' },
+          projectName: { type: 'string' },
+          confirm: { type: 'boolean', description: 'Must be true (writes coils/registers)' },
+        },
+        required: ['plan', 'confirm'],
+      },
+      async handler({ plan, reportDir, projectName = 'ModbusSimRun', confirm }) {
+        if (confirm !== true) throw new Error('Modbus plan execution refused: pass confirm=true explicitly.');
+        const validation = validateSimTestPlan({ ...plan, protocol: 'modbus' });
+        if (!validation.valid) throw new Error(`Invalid plan: ${validation.errors.join('; ')}`);
+        const readings = await runModbusSimPlan(plan);
+        const simResults = plan.cases.map((c, idx) => evaluateSimAssertions(c, readings[idx]?.actuals || {}));
+        const overallPass = simResults.every((r) => r.passed);
+        let report = null;
+        if (reportDir) {
+          report = writeAcceptanceBundle(reportDir, buildAcceptanceSummary({ projectName, simResults }));
+        }
+        return { overallPass, simResults, report };
+      },
+    },
+    {
+      name: 'ifa_report_write',
+      minMode: 'edit',
+      description: 'Write a zero-dependency acceptance report bundle (acceptance-report.md, acceptance-summary.json, multi-sheet acceptance-report.xlsx).',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          outDir: { type: 'string' },
+          projectName: { type: 'string' },
+          checks: { type: 'array', items: { type: 'object' } },
+          compile: { type: 'object' },
+          simResults: { type: 'array', items: { type: 'object' } },
+          notes: { type: 'array', items: { type: 'string' } },
+        },
+        required: ['outDir'],
+      },
+      async handler({ outDir, projectName, checks, compile, simResults, notes }) {
+        return writeAcceptanceBundle(outDir, buildAcceptanceSummary({ projectName, checks, compile, simResults, notes }));
       },
     },
 
@@ -825,6 +875,7 @@ export function buildExtraTools({ client, mode, timeoutMs, attachHint, resolvePl
           const cat = await client.call('DeviceSystem.v1.IDeviceSystemService/GetAllControllerDeviceTypeInfos', {});
           const hit = (Array.isArray(cat?.data) ? cat.data : []).find((d) => d.name === typeName);
           if (hit?.version) ver = hit.version;
+          else if (Array.isArray(hit?.versions) && hit.versions.length > 0) ver = hit.versions[0];
         }
         const body = { typeName, deviceName, deviceVersion: ver, parentNodeId };
         if (additionInfo) body.additionInfo = additionInfo;

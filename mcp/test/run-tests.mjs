@@ -27,6 +27,10 @@ import { planHmiLayout } from '../lib/hmi-layout.mjs';
 import { buildPlcOpenXml, inspectPlcOpenXml, diffPlcOpenXml } from '../lib/plcopenxml.mjs';
 import { listLocalExImportSchemas, inspectExImportSchema, buildCsvFromRows } from '../lib/eximport.mjs';
 import { probeLocalSimulators, validateSimTestPlan, evaluateSimAssertions } from '../lib/sim-plan.mjs';
+import { ModbusTcpClient, parseModbusAddress, runModbusSimPlan } from '../lib/modbus-tcp.mjs';
+import { buildXlsxBuffer } from '../lib/xlsx-writer.mjs';
+import { buildAcceptanceSummary, writeAcceptanceBundle } from '../lib/report.mjs';
+import net from 'node:net';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 let passed = 0;
@@ -804,7 +808,7 @@ try {
       { jsonrpc: '2.0', id: 6, method: 'tools/call', params: { name: 'ifa_compat_probe', arguments: {} } },
       { jsonrpc: '2.0', id: 7, method: 'tools/call', params: { name: 'ifa_plcopenxml_build', arguments: { projectName: 'T', pous: [{ name: 'P1', pouType: 'program', stBody: '' }] } } },
     ]);
-    assert.equal(responses.get(1).result.serverInfo.version, '0.18.0');
+    assert.equal(responses.get(1).result.serverInfo.version, '0.19.0');
     const names = responses.get(2).result.tools.map((t) => t.name);
     for (const expected of ['ifa_search_rpcs', 'ifa_call_catalog_rpc', 'ifa_compat_probe', 'ifa_popup_watch_status', 'ifa_plcopenxml_build', 'ifa_sim_probe_local']) {
       assert.ok(names.includes(expected), `missing ${expected}`);
@@ -819,6 +823,147 @@ try {
     assert.ok(probe.capabilities.methodCount >= 10);
     const xmlOut = JSON.parse(responses.get(7).result.content[0].text);
     assert.equal(xmlOut.summary.isTc60201, true);
+  });
+
+  await test('plcopenxml: builds LD ladder rungs and detects LD language', () => {
+    const xml = buildPlcOpenXml({
+      projectName: 'LdDemo',
+      pous: [{
+        name: 'PRG_Ld',
+        pouType: 'program',
+        localVars: [{ name: 'bIn', type: 'BOOL' }, { name: 'bOut', type: 'BOOL' }],
+        ldRungs: [{ contacts: [{ variable: 'bIn', negated: false }], coil: { variable: 'bOut', negated: false } }],
+      }],
+    });
+    assert.ok(xml.includes('<LD>'));
+    assert.ok(xml.includes('<leftPowerRail'));
+    assert.ok(xml.includes('<contact'));
+    assert.ok(xml.includes('<coil'));
+    assert.ok(xml.includes('<rightPowerRail'));
+    const info = inspectPlcOpenXml(xml);
+    assert.deepEqual(info.pous[0].languages, ['LD']);
+  });
+
+  await test('risk-policy: refuses empty deviceId on ILogicDeviceService', async () => {
+    const c = new IfaGrpcClient({ endpoint });
+    try {
+      const reg = await c.loadSchema();
+      assert.throws(
+        () => preflightRpc('OpenApiLogic.v1.ILogicDeviceService/GetProgramNodes', {}, {
+          currentMode: 'readonly', registry: reg,
+        }),
+        /non-empty deviceId/
+      );
+    } finally {
+      c.close();
+    }
+  });
+
+  await test('xlsx-writer & report: generates valid OpenXML .xlsx and acceptance bundle', () => {
+    const buf = buildXlsxBuffer([{ name: 'Summary', rows: [['K', 'V'], ['Score', 100], ['Pass', true]] }]);
+    // ZIP local file header signature PK\x03\x04
+    assert.equal(buf.readUInt32LE(0), 0x04034b50);
+    assert.ok(buf.includes(Buffer.from('[Content_Types].xml')));
+    assert.ok(buf.includes(Buffer.from('xl/workbook.xml')));
+    assert.ok(buf.includes(Buffer.from('xl/worksheets/sheet1.xml')));
+
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ifa-rpt-'));
+    try {
+      const summary = buildAcceptanceSummary({
+        projectName: 'Line1',
+        checks: [{ name: 'PLC Compile', passed: true, detail: '0 errors' }],
+        compile: { errorCount: 0, warningCount: 1 },
+        simResults: [{ caseName: 'start', total: 1, failedCount: 0, details: [{ tag: 'coil:0', op: 'eq', expected: true, actual: true, passed: true }] }],
+      });
+      const out = writeAcceptanceBundle(tmpDir, summary);
+      assert.equal(out.overallPass, true);
+      assert.ok(fs.existsSync(out.files.mdPath));
+      assert.ok(fs.existsSync(out.files.jsonPath));
+      assert.ok(fs.existsSync(out.files.xlsxPath));
+      assert.ok(fs.readFileSync(out.files.mdPath, 'utf8').includes('Line1'));
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  await test('modbus-tcp: mock server covers coils, registers, float32, exceptions, and plan runner', async () => {
+    const coils = new Array(16).fill(false);
+    const hr = new Array(32).fill(0);
+    const srv = net.createServer((sock) => {
+      sock.on('data', (chunk) => {
+        const txId = chunk.readUInt16BE(0);
+        const unit = chunk[6];
+        const fc = chunk[7];
+        let pdu;
+        if (fc === 0x01) {
+          const addr = chunk.readUInt16BE(8);
+          const qty = chunk.readUInt16BE(10);
+          const bc = Math.ceil(qty / 8);
+          pdu = Buffer.alloc(2 + bc); pdu[0] = fc; pdu[1] = bc;
+          for (let i = 0; i < qty; i++) if (coils[addr + i]) pdu[2 + (i >> 3)] |= 1 << (i & 7);
+        } else if (fc === 0x05) {
+          const addr = chunk.readUInt16BE(8);
+          coils[addr] = chunk.readUInt16BE(10) === 0xff00;
+          pdu = chunk.subarray(7, 12);
+        } else if (fc === 0x03) {
+          const addr = chunk.readUInt16BE(8);
+          const qty = chunk.readUInt16BE(10);
+          if (addr + qty > hr.length) {
+            pdu = Buffer.from([fc | 0x80, 0x02]);
+          } else {
+            pdu = Buffer.alloc(2 + qty * 2); pdu[0] = fc; pdu[1] = qty * 2;
+            for (let i = 0; i < qty; i++) pdu.writeUInt16BE(hr[addr + i], 2 + i * 2);
+          }
+        } else if (fc === 0x06) {
+          const addr = chunk.readUInt16BE(8);
+          hr[addr] = chunk.readUInt16BE(10);
+          pdu = chunk.subarray(7, 12);
+        } else if (fc === 0x10) {
+          const addr = chunk.readUInt16BE(8);
+          const qty = chunk.readUInt16BE(10);
+          for (let i = 0; i < qty; i++) hr[addr + i] = chunk.readUInt16BE(13 + i * 2);
+          pdu = Buffer.alloc(5); pdu[0] = fc; pdu.writeUInt16BE(addr, 1); pdu.writeUInt16BE(qty, 3);
+        } else {
+          pdu = Buffer.from([fc | 0x80, 0x01]);
+        }
+        const hdr = Buffer.alloc(7);
+        hdr.writeUInt16BE(txId, 0); hdr.writeUInt16BE(0, 2); hdr.writeUInt16BE(1 + pdu.length, 4); hdr[6] = unit;
+        sock.write(Buffer.concat([hdr, pdu]));
+      });
+    });
+    await new Promise((resolve) => srv.listen(0, '127.0.0.1', resolve));
+    const { port: mPort } = srv.address();
+    try {
+      assert.deepEqual(parseModbusAddress('hr32f:10'), { area: 'hr32f', address: 10 });
+      const mc = new ModbusTcpClient({ host: '127.0.0.1', port: mPort, unitId: 1, timeoutMs: 2000 });
+      try {
+        await mc.writeSingleCoil(2, true);
+        assert.deepEqual(await mc.readCoils(2, 1), [true]);
+        await mc.writeSingleRegister(0, 1234);
+        assert.deepEqual(await mc.readHoldingRegisters(0, 1), [1234]);
+        await assert.rejects(() => mc.readHoldingRegisters(30, 5), /Modbus exception 0x02/);
+      } finally {
+        mc.close();
+      }
+      const readings = await runModbusSimPlan({
+        endpoint: `modbus://127.0.0.1:${mPort}/1`,
+        cases: [{
+          name: 'setpoint',
+          inputs: { 'coil:1': true, 'hr32f:4': 12.5, 'hr32i:8': -100000 },
+          waitMs: 0,
+          assertions: [
+            { tag: 'coil:1', op: 'eq', expected: true },
+            { tag: 'hr32f:4', op: 'approx', expected: 12.5, tolerance: 0.01 },
+            { tag: 'hr32i:8', op: 'eq', expected: -100000 },
+          ],
+        }],
+      });
+      assert.equal(readings[0].actuals['coil:1'], true);
+      assert.equal(readings[0].actuals['hr32f:4'], 12.5);
+      assert.equal(readings[0].actuals['hr32i:8'], -100000);
+    } finally {
+      srv.close();
+    }
   });
 
   console.log(`\nALL ${passed} TESTS PASSED`);

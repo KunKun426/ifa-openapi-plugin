@@ -15,7 +15,7 @@ const ENDPOINT = process.env.IFA_ENDPOINT || 'http://127.0.0.1:9000';
 const MODE = normalizeMode(process.env.IFA_MODE || 'readonly');
 const TIMEOUT_MS = Number(process.env.IFA_TIMEOUT_MS || 30000);
 const PROTOCOL_VERSION = '2024-11-05';
-const SERVER_INFO = { name: 'ifa-openapi-mcp', version: '0.18.0' };
+const SERVER_INFO = { name: 'ifa-openapi-mcp', version: '0.19.0' };
 
 function loadErrorHints() {
   const hints = new Map();

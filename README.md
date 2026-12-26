@@ -11,7 +11,7 @@ The Chinese install guide is [安装说明.md](安装说明.md); the plugin's ow
 | Item | Value |
 | --- | --- |
 | Package | `ifa-openapi-plugin` |
-| Version | `0.18.0` (see `plugins/ifa-openapi/.codex-plugin/plugin.json`; the `+codex.<stamp>` suffix is Codex's cache key) |
+| Version | `0.19.0` (see `plugins/ifa-openapi/.codex-plugin/plugin.json`; the `+codex.<stamp>` suffix is Codex's cache key) |
 | License | MIT ([LICENSE](LICENSE)) — see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) |
 | PowerShell Plugin Needs | PowerShell 7+ (`pwsh`), iFA Evolution installed and running, Codex desktop |
 | Node.js MCP Server Needs | Node.js ≥ 18 (**no `pwsh` 7, no `npm install`, no vendor DLLs** — uses live gRPC ServerReflection; see [mcp/README.md](mcp/README.md)) |

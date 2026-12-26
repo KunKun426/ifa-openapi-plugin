@@ -104,6 +104,52 @@ function renderDataType(dt) {
   return lines.join('\n');
 }
 
+function renderLdBody(ldRungs = []) {
+  const lines = ['        <body>', '          <LD>'];
+  let id = 1;
+  let y = 20;
+  for (const rung of ldRungs) {
+    const railIn = id++;
+    lines.push(`            <leftPowerRail localId="${railIn}"><position x="0" y="${y}" /><connectionPointOut><relPosition x="0" y="0" /></connectionPointOut></leftPowerRail>`);
+    let prevId = railIn;
+    let x = 100;
+    for (const ct of rung.contacts || []) {
+      const cid = id++;
+      const neg = ct.negated ? 'true' : 'false';
+      lines.push(
+        `            <contact localId="${cid}" negated="${neg}"><position x="${x}" y="${y}" />` +
+        `<connectionPointIn><relPosition x="0" y="0" /><connection refLocalId="${prevId}" /></connectionPointIn>` +
+        `<connectionPointOut><relPosition x="20" y="0" /></connectionPointOut>` +
+        `<variable>${escXml(ct.variable || ct.var || '')}</variable></contact>`
+      );
+      prevId = cid;
+      x += 120;
+    }
+    const coil = rung.coil;
+    if (coil) {
+      const coilId = id++;
+      const neg = coil.negated ? 'true' : 'false';
+      const storage = coil.storage ? ` storage="${escXml(coil.storage)}"` : '';
+      lines.push(
+        `            <coil localId="${coilId}" negated="${neg}"${storage}><position x="${x}" y="${y}" />` +
+        `<connectionPointIn><relPosition x="0" y="0" /><connection refLocalId="${prevId}" /></connectionPointIn>` +
+        `<connectionPointOut><relPosition x="20" y="0" /></connectionPointOut>` +
+        `<variable>${escXml(coil.variable || coil.var || '')}</variable></coil>`
+      );
+      prevId = coilId;
+      x += 120;
+    }
+    const railOut = id++;
+    lines.push(
+      `            <rightPowerRail localId="${railOut}"><position x="${x}" y="${y}" />` +
+      `<connectionPointIn><relPosition x="0" y="0" /><connection refLocalId="${prevId}" /></connectionPointIn></rightPowerRail>`
+    );
+    y += 80;
+  }
+  lines.push('          </LD>', '        </body>');
+  return lines;
+}
+
 function renderPou(pou) {
   const pouType = String(pou.pouType || 'program');
   const lines = [`      <pou name="${escXml(pou.name)}" pouType="${escXml(pouType)}">`];
@@ -133,9 +179,13 @@ function renderPou(pou) {
     }
   }
   lines.push('        </interface>');
-  lines.push('        <body>', '          <ST>');
-  lines.push(`            <xhtml xmlns="${XHTML_NS}">${escXml(pou.stBody || '')}</xhtml>`);
-  lines.push('          </ST>', '        </body>');
+  if (Array.isArray(pou.ldRungs) && pou.ldRungs.length > 0) {
+    lines.push(...renderLdBody(pou.ldRungs));
+  } else {
+    lines.push('        <body>', '          <ST>');
+    lines.push(`            <xhtml xmlns="${XHTML_NS}">${escXml(pou.stBody || '')}</xhtml>`);
+    lines.push('          </ST>', '        </body>');
+  }
   if (pou.comment) {
     lines.push(`        <documentation><xhtml xmlns="${XHTML_NS}">${escXml(pou.comment)}</xhtml></documentation>`);
   }

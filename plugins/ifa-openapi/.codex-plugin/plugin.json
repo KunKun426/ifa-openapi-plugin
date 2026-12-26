@@ -1,6 +1,6 @@
 {
   "name": "ifa-openapi",
-  "version": "0.18.0+codex.20261226220000",
+  "version": "0.19.0+codex.20261226221500",
   "description": "Drive the Inovance iFA Evolution PLC engineering software through its built-in gRPC OpenAPI, including an end-to-end requirement-to-deliverable automation loop.",
   "author": {
     "name": "LiuYukun"

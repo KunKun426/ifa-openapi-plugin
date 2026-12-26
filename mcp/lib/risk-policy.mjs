@@ -71,24 +71,42 @@ const SPECIAL_RULES = new Map([
   }],
   ['OpenApiView.v1.IViewDeviceProtoService/CreateDiscreteAlarms', {
     minMode: 'edit',
-    note: 'Historically accepted and dropped on V1R5C2B5.R.2; always re-read with GetDiscreteAlarms after calling.',
+    note: 'Verified persisting on V1.5.3.5 after save+read (dropped on V1R5C2B5.R.2). Supply valid alarmSort enum to avoid warning; description converts to a text-resource GUID.',
   }],
   ['OpenApiView.v1.IViewDeviceProtoService/CreateAnalogAlarms', {
     minMode: 'edit',
-    note: 'Historically accepted and dropped on V1R5C2B5.R.2; always re-read with GetAnalogAlarms after calling.',
+    note: 'Always re-read with GetAnalogAlarms after save; supply valid alarmSort and limitValue fields.',
   }],
   ['OpenApiView.v1.IViewDeviceProtoService/DeleteTextLists', {
     minMode: 'full',
-    brokenNote: 'Known to return 30013 even on existing lists (V1R5C2B5.R.2).',
+    note: 'Fixed in V1.5.3.5 (returned code=0 and removed the list). On older V1R5C2B5.R.2 it returned 30013.',
   }],
   ['OpenApiView.v1.IViewDeviceProtoService/DeleteTextListItems', {
     minMode: 'full',
-    brokenNote: 'Known to return 30013 even on existing items (V1R5C2B5.R.2).',
+    brokenNote: 'Known to return 30013 even on existing items on V1R5C2B5.R.2 (re-verify on V1.5.3.5).',
   }],
   ['OpenApiView.v1.IViewDeviceProtoService/ExportFormula', {
     minMode: 'readonly',
-    brokenNote: 'Returned NotImplementedException on V1R5C2B5.R.2.',
+    brokenNote: 'Returned NotImplementedException on V1R5C2B5.R.2; on V1.5.3.5 runs ExImportStrategy::exportAPI (requires valid formulaId).',
   }],
+  ['OpenApiLogic.v1.ILogicDeviceService/SetDeviceIPInProject', {
+    minMode: 'edit',
+    note: 'On V1.5.3.5 with EVO523-0808TN(TP), returns code=0 when given LAN1 Logic_Port_EtherNet node identity, but GetDeviceIPInProject still read back 192.168.1.88 even after save+close+reopen.',
+  }],
+  ['OpenApiLogic.v1.ILogicDeviceService/UploadPLCNodeItemsXmlInfo', {
+    minMode: 'edit',
+    note: 'On V1.5.3.5, ST and LD POUs import cleanly and compile with 0 errors; FBD and SFC POUs returned code=0 but were silently skipped.',
+  }],
+  ['OpenApiLogic.v1.ILogicDeviceService/GetOpenXmlExportNodeItems', {
+    minMode: 'readonly',
+    note: 'Always pass a valid non-empty deviceId; empty deviceId hung and triggered an iFA restart on V1.5.3.5.',
+  }],
+  ['Project.v1.IProjectService/GetDeviceDataSet', { minMode: 'readonly', brokenNote: 'gRPC status 12 UNIMPLEMENTED on V1.5.3.5.' }],
+  ['Project.v1.IProjectService/GetDeviceLogicalLinks', { minMode: 'readonly', brokenNote: 'gRPC status 12 UNIMPLEMENTED on V1.5.3.5.' }],
+  ['Project.v1.IProjectService/GetDevicePorts', { minMode: 'readonly', brokenNote: 'gRPC status 12 UNIMPLEMENTED on V1.5.3.5.' }],
+  ['Project.v1.IProjectService/GetProtocols', { minMode: 'readonly', brokenNote: 'gRPC status 12 UNIMPLEMENTED on V1.5.3.5.' }],
+  ['Project.v1.IProjectService/GetRootDevices', { minMode: 'readonly', brokenNote: 'gRPC status 12 UNIMPLEMENTED on V1.5.3.5.' }],
+  ['Project.v1.IProjectService/GetResourceSummaryreturns', { minMode: 'readonly', brokenNote: 'gRPC status 12 UNIMPLEMENTED on V1.5.3.5.' }],
   ['OpenApiView.v1.IViewDeviceProtoService/ImportFormula', {
     minMode: 'edit',
     brokenNote: 'Returned NotImplementedException on V1R5C2B5.R.2.',
@@ -314,7 +332,7 @@ export function preflightRpc(fullName, body = {}, opts = {}) {
     if (items !== undefined) validateAlarmLevelsPayload(items);
   }
 
-  // Light schema validation against live reflection to catch misspelled field names loudly
+  // Guard against empty deviceId crashes measured on V1.5.3.5 (e.g. GetOpenXmlExportNodeItems)
   if (registry && body && typeof body === 'object' && !Array.isArray(body)) {
     const methodDesc = registry.methods?.get(fullName);
     if (methodDesc) {
@@ -325,6 +343,14 @@ export function preflightRpc(fullName, body = {}, opts = {}) {
           throw new Error(
             `Unknown request field(s) for ${fullName}: ${unknown.join(', ')}. Valid fields: ${msg.fields.map((f) => f.name).join(', ')}`
           );
+        }
+        if (policy.service === 'OpenApiLogic.v1.ILogicDeviceService' && msg.byName.has('deviceId')) {
+          const did = body.deviceId;
+          if (!did || typeof did !== 'string' || !did.trim()) {
+            throw new Error(
+              `Refusing '${fullName}': non-empty deviceId is required (empty deviceId can hang or restart iFA).`
+            );
+          }
         }
       }
     }

@@ -6,6 +6,20 @@
 
 每一条都对应一次真机实测；没有实测过的能力不会写在这里。
 
+## 0.19.0 - 2026-12-26 (突破 LD 梯形图双向往返 + 原生 DUT/Method/Action + Modbus TCP 客户端 + 零依赖 XLSX 验收报告 + UIA 边界实测)
+
+* **突破“仅支持 ST”上界（V1.5.3.5 受控真机实测通过）**：
+  * `mcp/lib/plcopenxml.mjs` 新增 **`ldRungs` 梯形图（LD）生成**；实测 `UploadPLCNodeItemsXmlInfo` 成功导入 **ST 与 LD** POU、`GetPlcNodeItemsToXml` 回导标识 `"languages":["LD"]` 且 `Compile(PLC_1)` **0 错误**；同时确认 **FBD/SFC 会被静默跳过**（`code=0` 但未生成）。
+  * 实测验证 `CreateStructType`/`Enum`/`Alias`/`Union` + `Get*`/`Update*`（父节点为 `编程` `Logic_ProgramManager`）、`CreateSTMethod`/`Get`/`Update`、`CreateSTAction`/`Get`/`Update`、`ExportSTSourceFileWithRelated`、`DeleteTextLists`（**V1.5.3.5 已修复，不再报 `30013`**）、`CreateDiscreteAlarms`（保存后可回读持久化）、`UpdateScreenProperty`（`Size`/`BackGroundColor`）、`UpdateScreenElementProperty`（`TextContent`/`Size`/`HotKey`）及 `GetAvailableGraphSymbolElement`（无工程返回 `53` 种）。
+  * 记录实测限制：`SetDeviceIPInProject` 对 `EVO523-0808TN(TP)` 返回 `code=0` 但重开后仍回读 `192.168.1.88`；6 个 `Project` 服务接口返回 gRPC `12 UNIMPLEMENTED`；`GetOpenXmlExportNodeItems` 传空 `deviceId` 会导致 iFA 卡死并重启（**已在 `risk-policy.mjs` 增加非空 `deviceId` 拦截**）；修复 `ifa_device_create` 中 `hit?.version` 应读 `hit?.versions?.[0]` 的 bug；`error-codes.tsv` 增补 `10043` 并更新 `30013` 说明。
+* **零依赖 Modbus TCP 与验收交付闭环（Node.js ≥ 18，无需 `pwsh` 7 / Excel / Python）**：
+  * 新增 `mcp/lib/modbus-tcp.mjs`（FC01–FC06/FC15/FC16、`coil`/`di`/`hr`/`hr16s`/`ir`/`hr32i`/`hr32f`、`ifa_modbus_run_plan`）；
+  * 新增 `mcp/lib/xlsx-writer.mjs` 与 `mcp/lib/report.mjs`（`ifa_report_write` 直出 `acceptance-report.md` / `.json` / 多工作表 `.xlsx`）。
+* **平面 4 提权 UIA 边界与辅助工具**：
+  * 新增 `plugins/ifa-openapi/scripts/ifa-uia.ps1`（兼容 PS 5.1 与 `pwsh` 7，实测非提权会话受 UIPI 隔离只能看到顶层 `HwndWrapper[iFA;...]`、`0` 子控件）；
+  * 实测 `popup-watch.ps1` 在 Windows PowerShell 5.1 下可正常 `-ListWindows` / `-Status`，且在 iFA 重启时自动追踪新 PID；
+  * `mcp/test/run-tests.mjs` 扩充至 **17 项**离线测试（新增 LD Rung、空 `deviceId` 守卫、OpenXML `.xlsx` 验收包、Mock Modbus TCP 服务端测试）。
+
 ## 0.18.0 - 2026-12-26 (四平面全覆盖架构 + 动态 221-RPC 目录 + 弹窗预检护栏 + PLCopenXML / ExImport / 仿真规划)
 
 * **动态全量 gRPC API 覆盖（221/221 live RPCs）**：

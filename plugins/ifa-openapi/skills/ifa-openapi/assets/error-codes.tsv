@@ -31,7 +31,8 @@
 20044	不能为空！	BindVarToIOChannel needs a real I/O module; without hardware the call is refused before it binds anything (module 10 §10.8.1).
 20055	File does not exist	InstallUserLibrary needs the path of a real library archive exported by the IDE. There is nothing to install in a fresh project.
 20056	library does not exist	UninstallUserLibrary needs a library that is actually installed - list them with `logic libs` first.
-30013	删除的项不存在	iFA-side bug on this build: DeleteTextLists / DeleteTextListItems answer 30013 even for lists that exist, so text lists can only be removed in the IDE (module 10 §10.9.2). Do not retry it.
+30013	删除的项不存在	iFA-side bug on V1R5C2B5.R.2: DeleteTextLists / DeleteTextListItems answered 30013 even for existing lists. Fixed for DeleteTextLists on V1R5C3B5.R.2 (V1.5.3.5, verified code=0 and list removed).
 10038	获取Md5码失败	GetMd5CodeByDeviceName could not find that model under the given deviceType. Note: extended IO modules such as GL20-1600END answer under deviceType 1/4/5 (not 0/2/3), and successful responses wrap the MD5 in extra quotes that must be stripped before calling CreateDevice.
 10045	编译失败或取消，请检查当前工程。	Compile returned failure on V1R5C3B5.R.2 (e.g. a brand-new HMI without start page/network config). Call GetCompileInfo with compileType=0 for details, and note iFA may open a modal compile dialog that blocks UI until dismissed.
 20015	导出ST文本失败！	ExportSTSourceFile failed on this node (for example SYS_VAR or a non-ST node type). Skip SYS_VAR and verify the target node is a supported PRG/FB/FC/DUT/GVL.
+10043	Guid转换失败,请检查输入信息	Passed a non-GUID string or empty ID to a DeviceSystem RPC (such as GetDeviceProtocolItems). Supply a valid GUID from GetDeviceItems / GetPlcs / GetHmis.

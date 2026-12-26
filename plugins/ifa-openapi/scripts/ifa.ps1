@@ -1615,7 +1615,7 @@ function Invoke-IfaSelftest {
     }
 
     $live = $false
-    try { $null = Get-IfaHealth -TimeoutSec 10; $live = $true } catch { }
+    if (-not $SkipLive) { try { $null = Get-IfaHealth -TimeoutSec 10; $live = $true } catch { } }
     # Checks that need a *solution* (not just a live endpoint) report 'skipped' when the
     # IDE has nothing open, so an empty IDE does not look like a regression.
     $projectOpen = $false
